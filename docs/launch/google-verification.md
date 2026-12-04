@@ -1,6 +1,6 @@
 # Google verification checklist (roadmap A1, Linear COR-5)
 
-Corteza reads Meet transcripts and Gemini notes. The Google scopes that allows are **restricted**. The app is **published (In production) but not verified** since Dec 4, 2026: refresh tokens no longer expire after 7 days, people see Google's "this app isn't verified" screen once when they connect (the permissions page warns them first), and at most 100 people can connect until Google verifies it. Selling to customers requires verification, and verification takes weeks, so start early.
+Corteza reads Meet transcripts and Gemini notes. The Google scopes that allows are **restricted**. Until Google verifies the app, it stays in **Testing** mode: only listed test users (100 at most) can connect, they see Google's "hasn't verified this app" screen (the permissions page warns them first), and refresh tokens expire after 7 days. **Publishing without verification doesn't work for Corteza:** tried on Dec 4, 2026, Google answered every connect with "This app is blocked" because our scopes are restricted, so the app went back to Testing. Selling to customers requires verification, and verification takes weeks, so start early.
 
 The free steps (this page) come first; the paid security assessment (CASA, step 7) comes after Google asks for it.
 
@@ -78,12 +78,12 @@ All scopes go in Google Auth Platform → Data access, even the ones asked for l
 ## Pilots while verification is pending
 
 - **Test users:** add each pilot user's email under Google Auth Platform → Audience → Test users (100 at most). Testing-mode refresh tokens can expire after 7 days, so users may need to reconnect weekly.
-- **Done Dec 4, 2026: ended the 7-day expiry before verification.** Google expires refresh tokens after 7 days only while the app is in **Testing**. Google Auth Platform → Audience → **Publish app** moves it to In production: tokens stop expiring weekly; users see Google's "this app isn't verified" screen once when they connect (Advanced → continue); the 100-user cap stays until verification. Before doing it, connect one tester and check that capture (Meet + Drive notes) still works. Either way, people whose connection is lost now get an email to reconnect and a notice in their morning summary (`src/integrations/google/reconnect-notices.js`, spec `docs/specs/2026-10-lost-google-connection.md`).
+- **Don't publish before verification (tried Dec 4, 2026: "This app is blocked").** The note below was wrong for restricted scopes; only verification ends the 7-day expiry. Google expires refresh tokens after 7 days only while the app is in **Testing**. Google Auth Platform → Audience → **Publish app** moves it to In production: tokens stop expiring weekly; users see Google's "this app isn't verified" screen once when they connect (Advanced → continue); the 100-user cap stays until verification. Before doing it, connect one tester and check that capture (Meet + Drive notes) still works. Either way, people whose connection is lost now get an email to reconnect and a notice in their morning summary (`src/integrations/google/reconnect-notices.js`, spec `docs/specs/2026-10-lost-google-connection.md`).
 - **Trusted app (per customer domain), to be confirmed.** The pilot's Workspace admin can mark the Corteza OAuth client as **Trusted** in Admin console → Security → Access and data control → API controls → Manage third-party app access. Try this with Ninja Excel first. Record here whether it lifts the unverified-app warning and the user cap for that domain.
 
 ## After verification
 
-- Publish the app (Audience → In production). *(done Dec 4, 2026, unverified)*
+- Publish the app (Audience → In production), only after verification. *(Brand verification done by Dec 4, 2026.)*
 - **Workspace Marketplace listing** (roadmap D): lets an admin install Corteza for the whole domain, so users don't each see the consent screen.
 - Put the yearly CASA renewal in the calendar.
 - When a scope, a provider or a use of data changes, update the privacy policy (`src/views/legal/`, both languages, with a new date) and the disclosure page in the same PR.
