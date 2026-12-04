@@ -1280,7 +1280,7 @@
     },
     "unverified": {
       "title": "Google will warn that it hasn’t verified Corteza yet.",
-      "body": "That’s expected during the beta: Corteza hasn’t gone through Google’s review for apps that read meetings yet. Click “Advanced”, then “Go to Corteza”. You can remove Corteza’s access anytime from your Google account."
+      "body": "That’s expected during the beta: Corteza hasn’t gone through Google’s review for apps that read meetings yet. Choose to continue. You can remove Corteza’s access anytime from your Google account."
     }
   },
   "decide": {

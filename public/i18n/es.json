@@ -1280,7 +1280,7 @@
     },
     "unverified": {
       "title": "Google te avisará que todavía no verificó Corteza.",
-      "body": "Es lo esperado durante la beta: Corteza todavía no pasó la revisión de Google para apps que leen reuniones. Haz clic en “Configuración avanzada” y luego en “Ir a Corteza”. Puedes quitarle el acceso a Corteza cuando quieras desde tu cuenta de Google."
+      "body": "Es lo esperado durante la beta: Corteza todavía no pasó la revisión de Google para apps que leen reuniones. Elige continuar. Puedes quitarle el acceso a Corteza cuando quieras desde tu cuenta de Google."
     }
   },
   "decide": {
