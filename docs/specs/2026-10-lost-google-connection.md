@@ -89,5 +89,5 @@ ids only (`google_reconnect_email_sent`, `google_reconnected`).
 
 1. Reminder after 3 days, then stop.
 2. Summary with the notice when nothing else is new: the first morning and Mondays.
-3. Moving the OAuth app to In production is Cristian's call; the steps are in
+3. Moving the OAuth app to In production is Cristian's call (done Dec 4, 2026); the steps are in
    `docs/launch/google-verification.md`.

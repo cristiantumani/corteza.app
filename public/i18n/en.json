@@ -1277,6 +1277,10 @@
       "title": "Create, edit and delete your tasks",
       "when": "(only if you turn on “My action items in Google Calendar”)",
       "body": "Corteza adds your own open action items with a due date to a “Corteza” list in Google Tasks, so they show on your calendar, and reads back the ones you complete or move. It doesn’t touch your other lists."
+    },
+    "unverified": {
+      "title": "Google will warn that it hasn’t verified Corteza yet.",
+      "body": "That’s expected during the beta: Corteza hasn’t gone through Google’s review for apps that read meetings yet. Click “Advanced”, then “Go to Corteza”. You can remove Corteza’s access anytime from your Google account."
     }
   },
   "decide": {

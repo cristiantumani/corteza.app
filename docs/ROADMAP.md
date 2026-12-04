@@ -18,7 +18,7 @@
 - **Nothing connects meetings.** Each meeting is extracted on its own, so repeated or contradicting decisions go unnoticed.
 - **Nothing pushes to people.** The only outreach is the weekly digest (`src/jobs/weekly-digest.js`) and a capture-summary email. There are no reminders, no pre-meeting context, and no Chat or Calendar presence.
 - **We can't sell it yet.**
-  - Our Google scopes are **restricted** (`drive.readonly`, `drive.meet.readonly`, `meetings.space.readonly`). The OAuth app is in Testing mode, capped at 100 listed test users.
+  - Our Google scopes are **restricted** (`drive.readonly`, `drive.meet.readonly`, `meetings.space.readonly`). The OAuth app is published but unverified (since Dec 4, 2026): no 7-day token expiry, Google's "unverified app" screen when connecting, and a cap of 100 users.
   - There's no billing.
   - The app won't boot without Slack env vars.
   - There's no error monitoring or AI-cost guard. We already ran out of Anthropic credit once.
@@ -59,7 +59,7 @@ A1. **Google verification.** This is the critical path, so it starts on day 1.
 - Reduce scopes where possible. Check whether `drive.readonly` can be dropped for Gemini notes: the Meet API `smartNotes` resource may become readable through `drive.meet.readonly`. Keep the rest.
 - Submit restricted-scope verification: brand verification, a demo video, and the privacy policy.
 - Do the **CASA Tier 2** security assessment: roughly $500–1,000, 6–12 weeks, and renewed every year.
-  - **Deferred (budget decision, Sept 2026):** pay for CASA only once there is revenue or funding, or when we need more than the 100 test users that Testing mode allows. Until then, do the free steps (brand verification, privacy policy, demo video) and run pilots with test users.
+  - **Deferred (budget decision, Sept 2026):** pay for CASA only once there is revenue or funding, or when we need more than the 100 users an unverified app allows. Until then, do the free steps (brand verification, privacy policy, demo video) and run pilots with test users.
 - **Pilot path while verification runs:** the pilot customer's Workspace admin marks Corteza as a **trusted app** under Admin console → Security → API controls. That lets their users connect before we're verified. We confirm this works with Ninja Excel first.
 - Write a privacy policy and a DPA, and add a data-retention setting.
 
