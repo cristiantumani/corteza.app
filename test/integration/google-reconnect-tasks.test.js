@@ -6,6 +6,7 @@ const { setupTestDatabase, skip } = require('../helpers/db');
 process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
 process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
 process.env.BASE_URL = 'https://app.example.com';
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || require('crypto').randomBytes(32).toString('hex'); // the refresh token is stored encrypted
 
 console.log = () => {};
 console.warn = () => {};
