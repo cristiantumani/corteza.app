@@ -40,6 +40,10 @@ meeting gives Ana an item, it reaches Ana's calendar through Ana's connection, i
 - Turning it off stops the sync both ways: nothing new is added, and what the person completes or
   moves in Google no longer reaches Corteza. The tasks already in Google stay there.
 - Without a Google connection (or a lost one), the switch explains it needs Google connected first.
+- **Reconnecting keeps it (Dec 2026).** When a lost connection had the sync on, the one Reconnect link
+  (Settings, the email, the morning summary) asks Google for Tasks too, and the sync stays on with no
+  second step. If the person unticks Tasks on Google's screen, Meet still connects and the sync turns
+  off. A manual Disconnect deletes the connection, so a later Connect doesn't ask for Tasks.
 
 **In Google:** a task list named **Corteza**. Each task:
 - title: the action item's text;

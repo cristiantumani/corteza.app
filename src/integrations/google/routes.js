@@ -17,7 +17,8 @@ const { track } = require('../posthog/client');
  *                                           as Google's verification requires), then ?continue=1 starts consent
  *                                           (Meet + Drive-Meet scopes, optional calendar, offline access)
  *                                           ?tasks=1 (from Settings → "My action items in Google Calendar") also asks
- *                                           for Google Tasks, and turns the sync on when granted (core/actions/google-tasks-sync)
+ *                                           for Google Tasks, and turns the sync on when granted (core/actions/google-tasks-sync).
+ *                                           Reconnecting after a lost connection asks for Tasks again when the sync was on.
  *   GET  /integrations/google/callback      Google redirects back here
  *   GET  /api/integrations/google           connection status for the signed-in user (+ active_import: a running import, or null)
  *   PUT  /api/integrations/google/settings  { space_id, skip_one_on_one, exclude_keywords }
@@ -56,18 +57,38 @@ function requireSession(req, res, next) {
 // What Corteza does with each permission, before Google asks for them (every "Connect" link lands here)
 const disclosurePage = localizedPage(fs.readFileSync(path.join(__dirname, '../../views/google-connect.html'), 'utf8'));
 
-router.get('/integrations/google/connect', (req, res) => {
+/**
+ * Whether reconnecting should ask for Google Tasks again: the person had "My action items in Google
+ * Calendar" on when the connection was lost, so one Reconnect brings everything back. (A manual
+ * Disconnect deletes the connection, so nothing is restored after it.)
+ * @param {{ workspace_id: string, user_id: string }} user
+ * @returns {Promise<boolean>}
+ */
+async function hadTasksSync(user) {
+  try {
+    const existing = await connections.getConnection(user.workspace_id, user.user_id);
+    return Boolean(existing && existing.tasks_sync);
+  } catch (error) {
+    console.warn('⚠️  Could not check the previous Google connection:', error.message);
+    return false;
+  }
+}
+
+router.get('/integrations/google/connect', async (req, res) => {
   if (!req.session?.user) return res.redirect('/auth/login?return=%2Fsettings');
   if (!google.isGoogleConfigured()) return settingsRedirect(res, { google_error: 'Google is not configured on this server.' });
-  const tasks = req.query.tasks === '1';
+  const asked = req.query.tasks === '1';
+  const restoring = !asked && await hadTasksSync(req.session.user);
+  const tasks = asked || restoring;
   if (req.query.continue !== '1') {
     const page = disclosurePage(req);
-    return res.type('html').send(tasks ? page.replace('/integrations/google/connect?continue=1"', '/integrations/google/connect?continue=1&amp;tasks=1"') : page);
+    // A reconnect works out `restoring` again on continue, so only an explicit ask carries tasks=1
+    return res.type('html').send(asked ? page.replace('/integrations/google/connect?continue=1"', '/integrations/google/connect?continue=1&amp;tasks=1"') : page);
   }
 
   const state = google.randomToken();
   const nonce = google.randomToken();
-  req.session.googleConnect = { state, nonce, started_at: Date.now(), tasks };
+  req.session.googleConnect = { state, nonce, started_at: Date.now(), tasks, restoring };
   req.session.save(err => {
     if (err) return settingsRedirect(res, { google_error: 'Could not start. Please try again.' });
     res.redirect(connections.buildConnectUrl({ state, nonce, loginHint: req.session.user.email, extraScopes: tasks ? [connections.TASKS_SCOPE] : [] }));
@@ -110,6 +131,14 @@ router.get('/integrations/google/callback', async (req, res) => {
       grantedScopes
     });
     track('google_meet_connected', { granted_scope_count: grantedScopes.length });
+    if (pending.tasks && pending.restoring) {
+      // Reconnecting after a lost connection: the sync comes back with it, or stays off if Tasks was unticked
+      const granted = grantedScopes.includes(connections.TASKS_SCOPE);
+      if (granted) syncTasksSoon(user.workspace_id, user.user_id);
+      else await connections.setTasksSync(user.workspace_id, user.user_id, false);
+      track('google_tasks_sync_restored', { granted });
+      return settingsRedirect(res, { google: 'connected' });
+    }
     if (pending.tasks) {
       // Asked from "My action items in Google Calendar": on only if Google granted Tasks
       if (!grantedScopes.includes(connections.TASKS_SCOPE)) return settingsRedirect(res, { google_error: 'Google Tasks wasn’t allowed, so your action items stay in Corteza.' });
