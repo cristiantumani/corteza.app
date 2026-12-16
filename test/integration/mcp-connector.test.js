@@ -131,8 +131,10 @@ describe('MCP connector: OAuth and read-only tools', { skip }, () => {
     const requestId = consentPath.split('=')[1];
 
     const allowed = await http('/oauth/consent', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ request: requestId, csrf, decision: 'allow' }) });
-    assert.equal(allowed.status, 302);
-    const back = new URL(allowed.headers.get('location'));
+    assert.equal(allowed.status, 200, 'a page takes the browser back, not a 302 that form-action can block');
+    const returnHtml = await allowed.text();
+    assert.match(returnHtml, /window\.location\.replace\(/);
+    const back = new URL(returnHtml.match(/id="return" class="allow" href="([^"]+)"/)[1].replace(/&amp;/g, '&'));
     assert.equal(back.origin + back.pathname, REDIRECT);
     assert.equal(back.searchParams.get('state'), 'st8');
     const code = back.searchParams.get('code');

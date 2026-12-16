@@ -1428,7 +1428,14 @@
       "expiredTitle": "Esta solicitud ya no es válida",
       "expired": "Venció o ya se usó. Vuelve a conectar Corteza desde tu asistente.",
       "offTitle": "Los asistentes de IA están desactivados",
-      "off": "Tu workspace no permite conectar asistentes de IA a Corteza. Pídeselo a un admin."
+      "off": "Tu workspace no permite conectar asistentes de IA a Corteza. Pídeselo a un admin.",
+      "done": {
+        "assistant": "tu asistente",
+        "title": "Volviendo a {client}",
+        "body": "Corteza quedó conectado. Si {client} no se abre solo, usa el botón.",
+        "cancelled": "No se conectó nada. Si {client} no se abre solo, usa el botón.",
+        "button": "Abrir {client}"
+      }
     },
     "via": "vía {client}"
   },
