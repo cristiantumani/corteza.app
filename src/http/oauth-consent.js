@@ -40,7 +40,7 @@ function page(lang, title, body) {
     ul { padding-left: 20px; margin: 8px 0 16px; }
     .muted { color: var(--muted); font-size: 14px; }
     .actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
-    button { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+    button, a.allow { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 18px; cursor: pointer; text-decoration: none; display: inline-block; }
     .allow { background: #000; color: #fff; border: 1px solid #000; }
     .deny { background: transparent; color: var(--text); border: 1px solid var(--line); }
   </style>
@@ -71,6 +71,29 @@ function formActionFor(redirectUri) {
   } catch {
     return [];
   }
+}
+
+/**
+ * The way back to the assistant after Allow or Cancel: a page that opens the redirect URI by script,
+ * with a button as a fallback, instead of a 302. A redirect after a form POST is checked against the
+ * CSP's form-action, so an assistant whose callback goes on to another origin or to its app's own
+ * scheme (Muse, Dec 2026) was silently blocked while the code was already issued. A navigation by
+ * script or by a link isn't, and the button gives the click a desktop app's scheme may need.
+ * @param {string} lang
+ * @param {string} url - the redirect URI with code/state (or error)
+ * @param {string} [client] - the assistant's name
+ * @param {boolean} [connected] - Allow (true) or Cancel (false)
+ * @returns {string}
+ */
+function returnPage(lang, url, client, connected = true) {
+  const t = (key, vars) => translate(lang, key, vars);
+  const name = client || t('mcp.consent.done.assistant');
+  const target = JSON.stringify(String(url)).replace(/</g, '\\u003c');
+  return page(lang, t('mcp.consent.done.title', { client: name }), `
+      <h1>${escapeHtml(t('mcp.consent.done.title', { client: name }))}</h1>
+      <p>${escapeHtml(t(connected ? 'mcp.consent.done.body' : 'mcp.consent.done.cancelled', { client: name }))}</p>
+      <div class="actions"><a id="return" class="allow" href="${escapeHtml(String(url))}">${escapeHtml(t('mcp.consent.done.button', { client: name }))}</a></div>
+      <script>window.location.replace(${target});</script>`);
 }
 
 /** A page with just a message (expired request, assistants off) */
@@ -132,9 +155,11 @@ router.post('/oauth/consent', apiRateLimiter, express.urlencoded({ extended: fal
   delete req.session.mcpConsent;
 
   try {
+    const pendingRequest = await oauth.getRequest(requestId);
+    const client = pendingRequest ? pendingRequest.client_name : '';
     if (body.decision !== 'allow') {
       const denied = await oauth.denyRequest(requestId);
-      return denied ? res.redirect(denied.redirect) : res.type('html').send(messagePage(lang, 'mcp.consent.expiredTitle', 'mcp.consent.expired'));
+      return denied ? res.type('html').send(returnPage(lang, denied.redirect, client, false)) : res.type('html').send(messagePage(lang, 'mcp.consent.expiredTitle', 'mcp.consent.expired'));
     }
     if (!(await oauth.assistantsEnabled(user.workspace_id))) {
       return res.status(403).type('html').send(messagePage(lang, 'mcp.consent.offTitle', 'mcp.consent.off'));
@@ -142,7 +167,7 @@ router.post('/oauth/consent', apiRateLimiter, express.urlencoded({ extended: fal
     const { redirect } = await oauth.approveRequest(requestId, user);
     track('mcp_connected', {}, user.user_id);
     console.log(`🔌 MCP assistant connected for ${user.user_id} in ${user.workspace_id}`);
-    res.redirect(redirect);
+    res.type('html').send(returnPage(lang, redirect, client));
   } catch (error) {
     res.status(400).type('html').send(messagePage(lang, 'mcp.consent.expiredTitle', 'mcp.consent.expired'));
   }

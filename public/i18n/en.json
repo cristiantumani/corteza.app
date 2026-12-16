@@ -1428,7 +1428,14 @@
       "expiredTitle": "This request is no longer valid",
       "expired": "It expired or was already used. Connect Corteza again from your assistant.",
       "offTitle": "AI assistants are turned off",
-      "off": "Your workspace doesn’t allow connecting AI assistants to Corteza. Ask an admin."
+      "off": "Your workspace doesn’t allow connecting AI assistants to Corteza. Ask an admin.",
+      "done": {
+        "assistant": "your assistant",
+        "title": "Back to {client}",
+        "body": "Corteza is connected. If {client} doesn’t open on its own, use the button.",
+        "cancelled": "Nothing was connected. If {client} doesn’t open on its own, use the button.",
+        "button": "Open {client}"
+      }
     },
     "via": "via {client}"
   },

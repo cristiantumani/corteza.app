@@ -104,7 +104,7 @@ describe('MCP connector v2: changes from the assistant', { skip }, () => {
     assert.match(html, /You confirm each change, and you can undo it/, 'the write line');
     const csrf = html.match(/name="csrf" value="([a-f0-9]+)"/)[1];
     const allowed = await http('/oauth/consent', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ request: consentPath.split('=')[1], csrf, decision: 'allow' }) });
-    const code = new URL(allowed.headers.get('location')).searchParams.get('code');
+    const code = new URL((await allowed.text()).match(/id="return" class="allow" href="([^"]+)"/)[1].replace(/&amp;/g, '&')).searchParams.get('code');
     const exchanged = await http('/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: registered.client_id, redirect_uri: REDIRECT, resource: `${base}/mcp` }) });
     tokens = await exchanged.json();
     assert.equal(tokens.scope, 'read write');
