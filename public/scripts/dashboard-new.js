@@ -104,6 +104,7 @@
         <div class="flex gap-1 flex-wrap">
           ${decision.space_name ? `<span data-multi-space class="px-3 py-1 rounded-full bg-secondary-container/20 text-on-secondary-container text-xs font-semibold">${escapeHtml(decision.space_name)}</span>` : ''}
           <span class="px-3 py-1 rounded-full bg-primary-container/10 text-primary text-xs font-semibold">${escapeHtml(typeLabel(decision.type))}</span>
+          ${decision.replaced_by ? `<span class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold">${escapeHtml(t('outcomes.card.replaced'))}</span>` : ''}
           ${decision.capture === 'ai' ? `<span class="px-3 py-1 rounded-full bg-tertiary/10 text-tertiary text-xs font-semibold" title="${escapeAttr(t('outcomes.card.aiTitle'))}">✨ ${escapeHtml(t('outcomes.card.ai'))}</span>` : ''}
         </div>
         ${window.CortezaReview ? window.CortezaReview.statusPill(decision) : ''}
