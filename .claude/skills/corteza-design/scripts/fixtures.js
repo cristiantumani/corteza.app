@@ -103,6 +103,9 @@ const google = {
  */
 // Earlier items the first outcome to review may close (GET /api/home review[0].may_close, GET /api/decisions/101/links)
 const mayClose = [
+  // Decisions revisited: an earlier decision this one changes, and one it repeats
+  { kind: 'decision', id: 64, relation: 'changes', type: 'decision', text: 'El plan anual sale con 10% de descuento', meeting: 'Revisión de precios', date: date(-35), owners: [], due_date: null, reason: 'El descuento pasa de 10% a 20%.' },
+  { kind: 'decision', id: 58, relation: 'repeats', type: 'decision', text: 'Mantenemos el plan mensual sin cambios', meeting: 'Weekly Ops', date: date(-28), owners: [], due_date: null, reason: 'Se vuelve a decidir lo mismo.' },
   { kind: 'decision', id: 72, relation: 'answers', type: 'open_question', text: '¿Ofrecemos un plan anual con descuento este trimestre?', meeting: 'Revisión de precios', date: date(-21), owners: [], due_date: null, reason: 'La decisión fija el plan anual con 20% de descuento.' },
   { kind: 'action_item', id: 'ai_old_1', relation: 'completes', type: 'action_item', text: 'Proponer el precio del plan anual', meeting: 'Revisión de precios', date: date(-21), owners: ['Bruno Díaz'], due_date: date(-7), reason: 'El precio quedó decidido: 20% de descuento.' }
 ];
