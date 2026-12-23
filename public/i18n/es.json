@@ -266,7 +266,8 @@
       "ai": "Capturado por IA",
       "aiTitle": "Capturado automáticamente de una reunión",
       "view": "Ver",
-      "accountable": "Responsable: {name}"
+      "accountable": "Responsable: {name}",
+      "replaced": "Reemplazada"
     }
   },
   "types": {
@@ -1225,7 +1226,9 @@
       "answers": "Responde",
       "mitigates": "Mitiga",
       "completes": "Completa",
-      "drops": "Ya no aplica"
+      "drops": "Ya no aplica",
+      "changes": "La cambia",
+      "repeats": "Ya decidido"
     },
     "confirmedClosed": {
       "one": "Confirmado · se cerró {count} tarjeta anterior",
@@ -1239,7 +1242,18 @@
     "closeFailed": "No se pudieron cerrar. Inténtalo de nuevo.",
     "resolvedNote": "Resuelto por: {text} ({meeting}, {date})",
     "manual": "registrado a mano",
-    "droppedNote": "Ya no aplica: {text} ({meeting}, {date})"
+    "droppedNote": "Ya no aplica: {text} ({meeting}, {date})",
+    "revisit": {
+      "title": "Esto retoma una decisión anterior:",
+      "hint": "Confirmar marca las seleccionadas como reemplazadas por esta decisión.",
+      "markReplaced": "Marcarla como reemplazada",
+      "replacedBy": "Reemplazada por",
+      "decidedAgain": {
+        "one": "Decidida otra vez: {count} vez",
+        "other": "Decidida otra vez: {count} veces"
+      },
+      "historyTitle": "Historial"
+    }
   },
   "sensitive": {
     "label": "Sensible",

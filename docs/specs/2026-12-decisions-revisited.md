@@ -1,6 +1,6 @@
 # Decisions revisited: a new decision that changes or repeats an earlier one
 
-**Status:** draft for review (Dec 23, 2026) · **Owner:** Cristian · **Roadmap:** C1 (conflict and
+**Status:** approved and built (Dec 23, 2026) · **Owner:** Cristian · **Roadmap:** C1 (conflict and
 re-litigation detection) · **Builds on:** `docs/specs/2026-10-cross-meeting-links.md`
 
 ## Problem
@@ -70,8 +70,9 @@ passed to Claude as context and never judged.
   'changes'|'repeats', reason, status }`. `reason` is already encrypted (`FIELD_PATHS`).
 - `decisions.replaced_by`: `{ id, at, by }` on the earlier decision. Ids and dates only, not
   encrypted.
-- `decisions.repeated_by`: `[{ id, at }]` on the earlier decision, for "Decided again". Ids and
-  dates only.
+- "Decided again" isn't stored: it's the later decisions whose `resolves` has a `repeats` entry for
+  this one (`decisionHistory` in `src/core/links/close-links.js`), so a dismissed outcome (deleted)
+  stops counting by itself.
 - No new collection. No migration of existing documents beyond the dry-run script.
 
 ## Out of scope (next steps)
@@ -97,11 +98,21 @@ passed to Claude as context and never judged.
   `test/fixtures/extraction/`. Precision of at least 0.85 for `changes` before it goes past
   ninjaexcel.com. A wrong "Replaced" hides a decision that still holds, so it costs trust.
 
-## Questions for Cristian
+## Decided (Dec 23, 2026)
 
-1. **Search and replaced decisions:** show them labeled "Replaced" (my proposal), or leave them out
-   of answers entirely?
-2. **"Decided again":** visible to everyone who can see the decision (my proposal), or only to the
-   decision's owner and admins?
-3. **Rollout:** start with ninjaexcel.com like cross-meeting links (my proposal), or turn both on
-   for every workspace now?
+1. **Search:** replaced decisions stay in answers, labeled "Replaced"; the answer gives the decision
+   that holds.
+2. **"Decided again":** visible to everyone who can see the decision.
+3. **Rollout:** ninjaexcel.com first, with cross-meeting links (`CROSS_MEETING_LINKS_DOMAINS`),
+   wider once the eval passes.
+
+## Where it lives
+
+- Linking: `src/core/links/cross-meeting.js` (`REVISIT_RELATIONS`, prompt, `parseLinks`; replaced
+  decisions are left out of the candidates).
+- Replace, undo, history: `src/core/links/close-links.js` (`closeLinks`, `reopenLinks`,
+  `decisionHistory`), `GET /api/decisions/:id/links` adds `replaced_by` and `decided_again`.
+- Browser: `public/scripts/may-close.js` ("This revisits an earlier decision", History in the
+  detail), "Replaced" in All outcomes, Meetings and Search.
+- Search answers: `describeSource` in `src/services/semantic-search.js`. MCP: `outcomeCard` in
+  `src/integrations/mcp/tools.js` (`status: 'replaced'`, `replaced_by`).

@@ -102,9 +102,10 @@ router.get('/api/decisions/:id/links', apiRateLimiter, requireSession, async (re
     if (!decision || !await canAccessSpace(null, workspace_id, decision.space_id, user_id)) {
       return res.status(404).json({ success: false, error: 'Outcome not found' });
     }
-    const described = await links.describeLinks(workspace_id, [decision], await accessOf(req));
+    const access = await accessOf(req);
+    const [described, history] = await Promise.all([links.describeLinks(workspace_id, [decision], access), links.decisionHistory(decision, access)]);
     const canClose = await canModifyDecision(null, workspace_id, user_id, decision.user_id);
-    res.json({ success: true, may_close: described.get(decision.id) || [], can_close: canClose });
+    res.json({ success: true, may_close: described.get(decision.id) || [], can_close: canClose, ...history });
   } catch (error) {
     console.error('❌ Failed to load links:', error);
     res.status(500).json({ success: false, error: 'Failed to load links' });
