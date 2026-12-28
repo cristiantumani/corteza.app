@@ -35,6 +35,13 @@
     risk: { name: t('types.risk'), resolve: t('detail.markMitigated'), resolved: t('detail.mitigated'), resolvedBy: 'detail.mitigatedBy', note: t('questions.mitigationPlaceholder'), icon: 'warning', color: 'bg-signal-wash text-signal-ink' }
   };
 
+  // A risk closed as acknowledged (it happened or can't be avoided) is never shown as mitigated
+  const DONE_CHIP = 'bg-success-wash text-success-ink';
+  const ACKNOWLEDGED_CHIP = 'bg-surface-container-highest text-on-surface-variant';
+  const isAcknowledged = item => item.type === 'risk' && item.resolution_kind === 'acknowledged';
+  /** "Answered" / "Mitigated" / "Acknowledged" */
+  const resolvedKey = item => (isAcknowledged(item) ? 'detail.acknowledged' : item.type === 'risk' ? 'detail.mitigated' : 'detail.answered');
+
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
@@ -184,7 +191,7 @@
     const label = outcome.type === 'decision' && parent.type === 'open_question'
       ? t('questions.mayAnswer')
       : (OUTCOME_LABELS[outcome.type] || t('detail.title'));
-    const status = outcome.type === 'decision' || !resolved ? '' : ` (${t(outcome.type === 'risk' ? 'detail.mitigated' : 'detail.answered').toLowerCase()})`;
+    const status = outcome.type === 'decision' || !resolved ? '' : ` (${t(resolvedKey(outcome)).toLowerCase()})`;
     return `
       <li id="outcome-${escapeHtml(outcome.id)}" class="flex items-start gap-2">
         <span class="material-symbols-outlined text-base text-on-surface-variant" aria-hidden="true">${outcome.type === 'decision' ? 'gavel' : outcome.type === 'risk' ? 'warning' : 'contact_support'}</span>
@@ -232,7 +239,7 @@
             <span class="material-symbols-outlined text-sm" aria-hidden="true">${label.icon}</span>${escapeHtml(label.name)}
           </span>
           ${item.sensitive && window.CortezaSensitive ? window.CortezaSensitive.chip() : ''}
-          ${resolved ? `<span class="px-2 py-0.5 rounded-full bg-success-wash text-success-ink text-xs font-semibold">${escapeHtml(by ? t(label.resolvedBy, { name: by }) : label.resolved)}${item.resolved_at ? ` · ${escapeHtml(formatDate(item.resolved_at))}` : ''}</span>` : ''}
+          ${resolved ? `<span class="px-2 py-0.5 rounded-full ${isAcknowledged(item) ? ACKNOWLEDGED_CHIP : DONE_CHIP} text-xs font-semibold">${escapeHtml(isAcknowledged(item) ? (by ? t('detail.acknowledgedBy', { name: by }) : t('detail.acknowledged')) : by ? t(label.resolvedBy, { name: by }) : label.resolved)}${item.resolved_at ? ` · ${escapeHtml(formatDate(item.resolved_at))}` : ''}</span>` : ''}
           ${item.changed_via && item.changed_via.client_name ? `<span class="text-xs text-on-surface-variant">${escapeHtml(t('mcp.via', { client: item.changed_via.client_name }))}</span>` : ''}
           ${item.capture === 'ai' && !item.review_status ? `<span class="text-xs text-on-surface-variant">${escapeHtml(t('questions.notReviewed'))}</span>` : ''}
           ${item.can_edit ? menuHtml('decision', item.id, item.topic_id) : ''}
@@ -301,11 +308,12 @@
       if (item.status === 'done') { key = 'actions.statusOne.done'; done = true; }
       if (item.status === 'cancelled') { key = 'actions.statusOne.cancelled'; done = true; }
     } else if (QUESTION_TYPES.includes(item.type)) {
-      if (item.resolution_status === 'resolved') { key = item.type === 'risk' ? 'detail.mitigated' : 'detail.answered'; done = true; }
+      if (item.resolution_status === 'resolved') { key = resolvedKey(item); done = true; }
     } else {
       return '';
     }
-    return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${done ? 'bg-success-wash text-success-ink' : 'bg-surface-container text-on-surface'}">${escapeHtml(t(key))}</span>`;
+    const chip = !done ? 'bg-surface-container text-on-surface' : isAcknowledged(item) ? ACKNOWLEDGED_CHIP : DONE_CHIP;
+    return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${chip}">${escapeHtml(t(key))}</span>`;
   }
 
   /** "Use as answer" on a decision row: one button for one open question or risk, a menu for several */
@@ -488,12 +496,27 @@
 
   // ---- Actions ----
 
+  /** A risk closes as mitigated or acknowledged: the choice changes the note's hint and the button */
+  function kindChoiceHtml(id) {
+    const option = (value, label, hint, checked) => `
+      <label class="inline-flex items-center gap-1.5 cursor-pointer">
+        <input type="radio" class="resolve-kind" name="resolve-kind-${escapeHtml(id)}" value="${value}" ${checked ? 'checked' : ''}>
+        <span><span class="font-semibold">${escapeHtml(label)}</span> <span class="text-on-surface-variant">· ${escapeHtml(hint)}</span></span>
+      </label>`;
+    return `
+      <fieldset class="w-full flex flex-col gap-1 text-sm">
+        <legend class="text-xs font-semibold text-on-surface-variant mb-1">${escapeHtml(t('questions.closeAs'))}</legend>
+        ${option('mitigated', t('detail.mitigated'), t('questions.mitigatedHint'), true)}
+        ${option('acknowledged', t('detail.acknowledged'), t('questions.acknowledgedHint'), false)}
+      </fieldset>`;
+  }
+
   /** Inline form: optional note, then save */
   function showResolveForm(id, type) {
     const label = LABELS[type] || LABELS.open_question;
     const actions = document.querySelector(`[data-actions="${CSS.escape(String(id))}"]`);
     if (!actions) return;
-    actions.innerHTML = `
+    actions.innerHTML = `${type === 'risk' ? kindChoiceHtml(id) : ''}
       <textarea class="resolve-note w-full bg-surface-container-low border border-outline-variant rounded-lg p-2 text-sm" rows="2" maxlength="1000" placeholder="${escapeHtml(label.note)}"></textarea>
       <button type="button" class="resolve-save bg-primary text-on-primary rounded-lg py-1.5 px-3 text-sm font-semibold" data-id="${escapeHtml(id)}">${escapeHtml(label.resolve)}</button>
       <button type="button" class="resolve-cancel text-sm text-on-surface-variant hover:underline">${escapeHtml(t('common.cancel'))}</button>`;
@@ -525,12 +548,29 @@
     return { ok: response.ok, data };
   }
 
-  async function post(path, body) {
+  async function post(path, body, id) {
     const { ok, data } = await request('POST', path, body);
     if (!ok) alert(data.error || t('common.couldNotSave'));
     // An answered question with open risks in its thread: offer to close them too
     if (ok && window.CortezaLoop) window.CortezaLoop.offerMitigate(data.linked_risks);
-    return load();
+    await load();
+    // An acknowledged risk with no open action item: offer to add one
+    if (ok && data.suggest_next_step && id) offerNextStep(id);
+  }
+
+  /** "Add an action item for this?" under an acknowledged risk; it links to the risk and its thread */
+  function offerNextStep(id) {
+    const actions = document.querySelector(`[data-actions="${CSS.escape(String(id))}"]`);
+    if (!actions) return;
+    actions.insertAdjacentHTML('afterend', `
+      <form class="add-step-form flex flex-wrap items-center gap-2" data-id="${escapeHtml(id)}">
+        <label class="w-full text-sm font-semibold text-on-surface" for="next-step-${escapeHtml(id)}">${escapeHtml(t('questions.nextStepPrompt'))}</label>
+        <input type="text" id="next-step-${escapeHtml(id)}" class="add-step-text min-w-0 flex-1 bg-surface-container-low border border-outline-variant rounded-lg py-1.5 px-2 text-sm" maxlength="500"
+          placeholder="${escapeHtml(t('threads.nextStepPlaceholder'))}" required>
+        <button type="submit" class="bg-primary text-on-primary rounded-lg py-1.5 px-3 text-sm font-semibold">${escapeHtml(t('threads.add'))}</button>
+        <button type="button" class="add-step-cancel text-sm text-on-surface-variant hover:underline">${escapeHtml(t('loop.notNow'))}</button>
+      </form>`);
+    actions.nextElementSibling.querySelector('input').focus();
   }
 
   let toastTimer = null;
@@ -609,7 +649,8 @@
     const save = event.target.closest('.resolve-save');
     if (save) {
       const note = save.parentElement.querySelector('.resolve-note').value;
-      return post(`/api/questions-risks/${encodeURIComponent(save.dataset.id)}/resolve`, { note });
+      const kind = save.parentElement.querySelector('.resolve-kind:checked');
+      return post(`/api/questions-risks/${encodeURIComponent(save.dataset.id)}/resolve`, { note, ...(kind ? { kind: kind.value } : {}) }, save.dataset.id);
     }
     if (event.target.closest('.resolve-cancel')) return load();
     const reopen = event.target.closest('.reopen-btn');
@@ -635,6 +676,12 @@
 
   document.addEventListener('change', event => {
     if (event.target.id === 'status-filter') { state.status = event.target.value; load(); }
+    if (event.target.classList.contains('resolve-kind')) {
+      const form = event.target.closest('[data-actions]');
+      const acknowledged = event.target.value === 'acknowledged';
+      form.querySelector('.resolve-note').placeholder = acknowledged ? t('questions.acknowledgedPlaceholder') : LABELS.risk.note;
+      form.querySelector('.resolve-save').textContent = acknowledged ? t('detail.markAcknowledged') : LABELS.risk.resolve;
+    }
   });
 
   document.addEventListener('DOMContentLoaded', () => {

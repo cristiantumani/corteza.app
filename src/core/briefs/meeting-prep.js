@@ -201,7 +201,7 @@ function buildMeetingPrep({ events, userId, selfEmail, members, records = new Ma
       ...seriesActions.filter(item => item.status === 'done' && closedAfter(item.completed_at))
         .map(item => ({ type: /** @type {'action_item'} */ ('action_item'), id: undefined, item_id: item.item_id, text: item.text, owner: ownerOf(item.owners).owner, at: item.completed_at })),
       ...seriesOutcomes.filter(outcome => outcome.resolution_status === 'resolved' && closedAfter(outcome.resolved_at))
-        .map(outcome => ({ type: outcome.type, id: outcome.id, item_id: undefined, text: outcome.text, owner: outcome.resolved_by?.name || null, at: outcome.resolved_at }))
+        .map(outcome => ({ type: outcome.type, id: outcome.id, item_id: undefined, text: outcome.text, owner: outcome.resolved_by?.name || null, at: outcome.resolved_at, ...(outcome.resolution_kind === 'acknowledged' ? { acknowledged: true } : {}) }))
     ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
       .filter(entry => once(entry.text))
       .slice(0, MAX_CLOSED)
@@ -303,7 +303,7 @@ async function getMeetingPrep(workspaceId, userId, { now = new Date(), timeZone 
   const visible = { workspace_id: workspaceId, $or: [{ space_id: { $in: spaceIds } }, { owner_ids: userId }], 'owner_duplicates.user_id': { $ne: userId } };
   const actionFields = { _id: 0, item_id: 1, text: 1, due_date: 1, owners: 1, source: 1, status: 1, completed_at: 1, created_at: 1 };
   const outcomeBase = { workspace_id: workspaceId, space_id: { $in: spaceIds }, type: { $in: ['open_question', 'risk'] }, review_status: { $ne: 'dismissed' } };
-  const outcomeFields = { _id: 0, id: 1, type: 1, text: 1, owner_name: 1, source_details: 1, resolution_status: 1, resolved_at: 1, resolved_by: 1 };
+  const outcomeFields = { _id: 0, id: 1, type: 1, text: 1, owner_name: 1, source_details: 1, resolution_status: 1, resolution_kind: 1, resolved_at: 1, resolved_by: 1 };
 
   const [members, open, done, openOutcomes, resolvedOutcomes] = await Promise.all([
     getWorkspaceMembersCollection().find({ workspace_id: workspaceId, removed_at: null }, { projection: { user_id: 1, user_name: 1, email: 1 } }).toArray(),

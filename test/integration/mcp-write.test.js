@@ -208,6 +208,22 @@ describe('MCP connector v2: changes from the assistant', { skip }, () => {
     assert.equal(reopened.resolution_note, null);
   });
 
+  test('resolve_outcome as acknowledged: a risk that happened closes as acknowledged, never mitigated; undo reopens it', async () => {
+    const { space_id } = await outcome(1);
+    await db.collection('decisions').insertOne({ workspace_id: WS, space_id, user_id: 'UA', id: 30, type: 'risk', text: 'Cayeron los registros desde el 18', capture: 'ai', timestamp: new Date().toISOString(), resolution_status: 'open' });
+    assert.match((await call('resolve_outcome', { id: 2, as: 'acknowledged' })).error, /Only risks/);
+    const preview = await call('resolve_outcome', { id: 30, as: 'acknowledged', note: 'Campaña de reactivación' });
+    assert.match(preview.preview.action, /acknowledged/);
+    await call('apply_change', { change_id: preview.change_id });
+    const closed = await outcome(30);
+    assert.equal(closed.resolution_kind, 'acknowledged');
+    assert.equal((await call('get_outcome', { id: 30 })).status, 'acknowledged');
+    await call('undo_change', { change_id: preview.change_id });
+    const reopened = await outcome(30);
+    assert.equal(reopened.resolution_status, 'open');
+    assert.equal(reopened.resolution_kind, null);
+  });
+
   test('record_decision closes what the person chose among the proposals, and undo deletes it and reopens them', async () => {
     const decide = require('../../src/core/agent/decide');
     const real = decide.previewDecision;

@@ -1,4 +1,4 @@
-const { getDecisionsCollection } = require('../../config/database');
+const { getDecisionsCollection, getDatabase } = require('../../config/database');
 
 /**
  * Open questions and risks: the outcomes that need a follow-up (an answer, or a way to
@@ -7,6 +7,8 @@ const { getDecisionsCollection } = require('../../config/database');
  *
  *   resolution_status: 'open' (also when missing) | 'resolved'
  *   resolution_note: how it was answered or mitigated (optional, at most 1000 characters)
+ *   resolution_kind: 'acknowledged' for a risk that already happened or can't be avoided: closed and
+ *     kept on record, never shown as mitigated; missing or null means answered / mitigated
  *   resolved_by: { user_id, name }, resolved_at
  *   answered_by: the decision that answered it, when "Use as answer" closed it (core/topics/thread-edits)
  *
@@ -17,6 +19,8 @@ const { getDecisionsCollection } = require('../../config/database');
 
 const TYPES = ['open_question', 'risk'];
 const STATUSES = ['open', 'resolved'];
+/** How a risk is closed: mitigated (stored as null) or acknowledged (it happened / can't be avoided) */
+const KINDS = ['mitigated', 'acknowledged'];
 const MAX_NOTE = 1000;
 const LIST_LIMIT = 300;
 
@@ -24,7 +28,7 @@ const LIST_LIMIT = 300;
 const PROJECTION = {
   _id: 0, id: 1, type: 1, text: 1, rationale: 1, evidence_quote: 1, owner_name: 1, space_id: 1, space_name: 1,
   source_details: 1, timestamp: 1, capture: 1, review_status: 1, creator: 1, raised_by: 1, user_id: 1,
-  resolution_status: 1, resolution_note: 1, resolved_by: 1, resolved_at: 1, answered_by: 1, topic_id: 1, topic: 1, sensitive: 1, changed_via: 1
+  resolution_status: 1, resolution_kind: 1, resolution_note: 1, resolved_by: 1, resolved_at: 1, answered_by: 1, topic_id: 1, topic: 1, sensitive: 1, changed_via: 1
 };
 
 /**
@@ -64,23 +68,47 @@ async function listQuestionsAndRisks(workspaceId, { spaceIds, type = 'all', stat
  * @param {'resolved'|'open'} status
  * @param {{ user_id: string, name?: string|null }} user
  * @param {unknown} [note] - how it was answered or mitigated
- * @param {{ answeredBy?: number|null }} [options] - the decision that answered it
+ * @param {{ answeredBy?: number|null, kind?: unknown }} [options] - the decision that answered it;
+ *   kind 'acknowledged' closes a risk as happened / can't be avoided (risks only)
  * @returns {Promise<Object|{ error: string }>} the updated fields
  */
-async function setResolution(decision, status, user, note, { answeredBy = null } = {}) {
+async function setResolution(decision, status, user, note, { answeredBy = null, kind = null } = {}) {
   if (!TYPES.includes(decision.type)) return { error: 'Only open questions and risks can be resolved' };
   if (!STATUSES.includes(status)) return { error: 'Invalid status' };
+  if (kind !== null && kind !== undefined && !KINDS.includes(/** @type {string} */ (kind))) return { error: 'Invalid kind' };
+  const acknowledged = status === 'resolved' && kind === 'acknowledged';
+  if (acknowledged && decision.type !== 'risk') return { error: 'Only risks can be acknowledged' };
   const fields = status === 'resolved'
     ? {
       resolution_status: 'resolved',
+      resolution_kind: acknowledged ? 'acknowledged' : null,
       resolution_note: typeof note === 'string' && note.trim() ? note.trim().slice(0, MAX_NOTE) : null,
       resolved_by: { user_id: user.user_id, name: user.name || null },
       resolved_at: new Date(),
       answered_by: typeof answeredBy === 'number' ? answeredBy : null
     }
-    : { resolution_status: 'open', resolution_note: null, resolved_by: null, resolved_at: null, answered_by: null };
+    : { resolution_status: 'open', resolution_kind: null, resolution_note: null, resolved_by: null, resolved_at: null, answered_by: null };
   await getDecisionsCollection().updateOne({ workspace_id: decision.workspace_id, id: decision.id }, { $set: fields });
   return fields;
 }
 
-module.exports = { listQuestionsAndRisks, setResolution, TYPES, STATUSES, MAX_NOTE };
+/**
+ * Whether a question or risk already has an open action item: linked to it, or in its thread,
+ * among the ones the person can see (their spaces, or owned)
+ * @param {{ workspace_id: string, id: number, topic_id?: string|null }} decision
+ * @param {{ spaceIds: string[], userId: string }} access
+ * @returns {Promise<boolean>}
+ */
+async function hasOpenNextStep(decision, { spaceIds, userId }) {
+  /** @type {Object[]} */
+  const link = [{ decision_id: decision.id }];
+  if (typeof decision.topic_id === 'string' && decision.topic_id) link.push({ topic_id: decision.topic_id });
+  const found = await getDatabase().collection('action_items').findOne({
+    workspace_id: decision.workspace_id,
+    status: 'open',
+    $and: [{ $or: link }, { $or: [{ space_id: { $in: spaceIds || [] } }, { owner_ids: userId }] }]
+  }, { projection: { _id: 1 } });
+  return Boolean(found);
+}
+
+module.exports = { listQuestionsAndRisks, setResolution, hasOpenNextStep, TYPES, STATUSES, KINDS, MAX_NOTE };

@@ -92,6 +92,39 @@ describe('open questions and risks: list, resolve, reopen, only your spaces', { 
     assert.equal(again.body.items.find(item => item.id === ids.question).resolution_note, null);
   });
 
+  test('a risk that happened is acknowledged: closed, kept with its kind, offers an action item until one is open; reopen clears it', async () => {
+    const db = require('../../src/config/database').getDatabase();
+    const acknowledged = await request('POST', `/api/questions-risks/${ids.risk}/resolve`, { note: 'We call them this week', kind: 'acknowledged' });
+    assert.equal(acknowledged.status, 200);
+    assert.equal(acknowledged.body.resolution_kind, 'acknowledged');
+    assert.equal(acknowledged.body.suggest_next_step, true, 'no open action item yet');
+
+    const open = await request('GET', '/api/questions-risks');
+    assert.deepEqual(open.body.counts, { open_question: 1, risk: 0 });
+    const closed = await request('GET', '/api/questions-risks?status=resolved');
+    assert.equal(closed.body.items.find(item => item.id === ids.risk).resolution_kind, 'acknowledged');
+
+    await request('POST', `/api/questions-risks/${ids.risk}/reopen`);
+    assert.equal((await db.collection('decisions').findOne({ workspace_id: 'WQR', id: ids.risk })).resolution_kind, null);
+
+    await db.collection('action_items').insertOne({ workspace_id: 'WQR', space_id: mine.space_id, item_id: 'act_ack00001', text: 'Call the pilot customer', decision_id: ids.risk, owners: [], owner_ids: ['UC'], status: 'open', created_at: new Date() });
+    const again = await request('POST', `/api/questions-risks/${ids.risk}/resolve`, { kind: 'acknowledged' });
+    assert.equal(again.body.suggest_next_step, false, 'it already has an open action item');
+
+    await request('POST', `/api/questions-risks/${ids.risk}/reopen`);
+    const mitigated = await request('POST', `/api/questions-risks/${ids.risk}/resolve`, { note: 'They renewed' });
+    assert.equal(mitigated.body.resolution_kind, null, 'mitigated stays the default');
+    assert.equal(mitigated.body.suggest_next_step, false);
+    await request('POST', `/api/questions-risks/${ids.risk}/reopen`);
+  });
+
+  test('only risks can be acknowledged, and kind takes known values only', async () => {
+    const question = await request('POST', `/api/questions-risks/${ids.question}/resolve`, { kind: 'acknowledged' });
+    assert.equal(question.status, 400);
+    const unknown = await request('POST', `/api/questions-risks/${ids.risk}/resolve`, { kind: 'ignored' });
+    assert.equal(unknown.status, 400);
+  });
+
   test('a colleague\'s private item and other outcome types can\'t be resolved', async () => {
     assert.equal((await request('POST', `/api/questions-risks/${ids.private}/resolve`, {})).status, 404);
     assert.equal((await request('POST', `/api/questions-risks/${ids.decision}/resolve`, {})).status, 404);

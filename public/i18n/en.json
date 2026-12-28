@@ -468,7 +468,11 @@
     "source": "Source",
     "openActions": "Open action items →",
     "noOwner": "No owner",
-    "noDue": "no due date"
+    "noDue": "no due date",
+    "acknowledged": "Acknowledged",
+    "acknowledgedBy": "Acknowledged by {name}",
+    "markAcknowledged": "Mark as acknowledged",
+    "whatWeDo": "What we are doing about it"
   },
   "review": {
     "reasons": {
@@ -825,7 +829,7 @@
     },
     "status": {
       "open": "Open",
-      "resolved": "Answered or mitigated"
+      "resolved": "Closed"
     },
     "mitigationPlaceholder": "How was it handled? (optional)",
     "nextStep": "Next step:",
@@ -838,7 +842,12 @@
     "count": {
       "one": "{count} item",
       "other": "{count} items"
-    }
+    },
+    "closeAs": "Close this risk as",
+    "acknowledgedHint": "it happened or can’t be avoided",
+    "mitigatedHint": "it no longer threatens the work",
+    "acknowledgedPlaceholder": "What are we doing about it? (optional)",
+    "nextStepPrompt": "Add an action item for this?"
   },
   "search": {
     "pageTitle": "Search · Corteza",
@@ -1142,7 +1151,8 @@
       },
       "assignedFrom": "They came from meetings captured by {names}.",
       "googleLost": "Corteza hasn’t been reading your meetings since {since}.",
-      "googleLostButton": "Reconnect Google"
+      "googleLostButton": "Reconnect Google",
+      "acknowledged": "acknowledged"
     },
     "invite": {
       "subject": "{name} invited you to join {workspace} on Corteza",
