@@ -382,7 +382,19 @@
       "reopened": "Reabierto: volvió a Activos"
     },
     "emptyResolved": "Todavía no hay nada resuelto. Aquí aparecen los pendientes que marques como hechos o cancelados.",
-    "ownersLabel": "Responsables"
+    "ownersLabel": "Responsables",
+    "otherOwner": {
+      "label": "Alguien sin Corteza",
+      "placeholder": "Alguien sin Corteza: su nombre",
+      "add": "Añadir",
+      "title": "No usa Corteza: no recibe correos ni ve nada"
+    },
+    "personFilter": {
+      "label": "Persona",
+      "all": "Todas las personas",
+      "none": "Sin responsable",
+      "noCorteza": "sin Corteza"
+    }
   },
   "edit": {
     "title": "Editar resultado",

@@ -25,7 +25,8 @@
   const state = {
     owner: focusItemId ? 'all' : 'me',
     status: focusItemId ? 'all' : 'open',
-    due: dueParam
+    due: dueParam,
+    person: '' // Everyone: '' all, 'none' without an owner, 'u:<user_id>' or 'n:<name>' (people without Corteza)
   };
 
   const itemsById = new Map(); // item_id → the item as last loaded or saved (for the edit form)
@@ -61,6 +62,33 @@
       button.setAttribute('aria-selected', String(active));
     });
     document.getElementById('due-filter').value = state.due;
+  }
+
+  const normName = value => String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const ownerKey = owner => (owner.user_id ? `u:${owner.user_id}` : `n:${normName(owner.name)}`);
+
+  /** Everyone: the people who own the loaded items (members and people without Corteza), to filter by one */
+  function renderPersonFilter(items) {
+    const select = document.getElementById('person-filter');
+    if (!select) return;
+    const people = new Map();
+    for (const item of items) for (const owner of item.owners || []) if (owner.name && !people.has(ownerKey(owner))) people.set(ownerKey(owner), owner);
+    const hasUnowned = items.some(item => !item.owners || item.owners.length === 0);
+    if (state.person && state.person !== 'none' && !people.has(state.person)) state.person = '';
+    if (state.person === 'none' && !hasUnowned) state.person = '';
+    const sorted = [...people.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, locale));
+    select.innerHTML = `<option value="">${escapeHtml(t('actions.personFilter.all'))}</option>`
+      + sorted.map(([key, owner]) => `<option value="${escapeHtml(key)}">${escapeHtml(owner.user_id ? owner.name : `${owner.name} · ${t('actions.personFilter.noCorteza')}`)}</option>`).join('')
+      + (hasUnowned ? `<option value="none">${escapeHtml(t('actions.personFilter.none'))}</option>` : '');
+    select.value = state.person;
+    select.classList.toggle('hidden', state.owner !== 'all' || (people.size === 0 && !hasUnowned));
+  }
+
+  /** The loaded items the person filter keeps */
+  function byPerson(items) {
+    if (state.owner !== 'all' || !state.person) return items;
+    if (state.person === 'none') return items.filter(item => !item.owners || item.owners.length === 0);
+    return items.filter(item => (item.owners || []).some(owner => ownerKey(owner) === state.person));
   }
 
   function ownersHtml(item) {
@@ -221,7 +249,7 @@
       const changes = {
         text: form.elements.text.value,
         rationale: form.elements.rationale.value,
-        ...(picker ? { owner_ids: picker.selected(), keep_owner_names: [...keptNames] } : {})
+        ...(picker ? { owner_ids: picker.selected(), keep_owner_names: [...keptNames], new_owner_names: picker.names() } : {})
       };
       form.querySelector('[type=submit]').disabled = true;
       // Sensitive (public/scripts/sensitive.js): changes its whole thread, so the list reloads after saving
@@ -297,7 +325,8 @@
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || t('actions.loadFailed'));
-      const items = data.items;
+      renderPersonFilter(data.items);
+      const items = byPerson(data.items);
       for (const item of items) if (item.thread) threadById.set(item.item_id, item.thread);
       for (const item of items) itemsById.set(item.item_id, item);
       // Remember what was new on arrival: the flags clear once the visit marks them seen
@@ -368,6 +397,7 @@
     if (target.classList.contains('status-select')) update(target.dataset.id, { status: target.value });
     if (target.classList.contains('due-input')) update(target.dataset.id, { due_date: target.value || null });
     if (target.id === 'due-filter') { state.due = target.value; load(); }
+    if (target.id === 'person-filter') { state.person = target.value; load(); }
   });
 
   document.addEventListener('click', event => {

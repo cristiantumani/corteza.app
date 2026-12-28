@@ -15,10 +15,10 @@ const { track } = require('../integrations/posthog/client');
  *
  *   GET   /actions                          page (filters: mine/everyone, status, due)
  *   GET   /api/action-items?owner=me|all&status=open|done|cancelled|resolved|all&due=overdue|today|none|week&decision_id=12
- *   POST  /api/action-items                 { decision_id | space_id, text, owner_user_ids?, due_date? } add one by hand,
+ *   POST  /api/action-items                 { decision_id | space_id, text, owner_user_ids?, owner_names?, due_date? } add one by hand,
  *                                           to a decision or on its own (Log manually → Action item); it joins the decision's thread
  *                                           each item has `thread` ("Part of: <topic> · N questions, M risks") or null
- *   PATCH /api/action-items/:itemId         { status?, due_date?, text?, rationale?, owner_ids?, keep_owner_names? }; marked done: `may_resolve`,
+ *   PATCH /api/action-items/:itemId         { status?, due_date?, text?, rationale?, owner_ids?, keep_owner_names?, new_owner_names? }; marked done: `may_resolve`,
  *                                           its open questions and risks, to offer closing them; cancelled: `orphaned`, the ones it
  *                                           leaves with no open action item (core/actions/close-loop, docs/specs/2026-10-close-loop-actions.md)
  *   GET   /api/action-items/from-colleagues  { count, from: [{ name, count }] } new items colleagues assigned to me
@@ -84,7 +84,7 @@ router.get('/api/action-items', apiRateLimiter, requireSession, async (req, res)
 router.post('/api/action-items', apiRateLimiter, express.json(), requireSession, async (req, res) => {
   try {
     const { workspace_id, user_id, user_name } = req.session.user;
-    const { decision_id, space_id, text, owner_user_ids, due_date } = req.body || {};
+    const { decision_id, space_id, text, owner_user_ids, owner_names, due_date } = req.body || {};
 
     // Where it goes: the decision's space, or (on its own) a space the person picked
     let decision = null;
@@ -117,6 +117,7 @@ router.post('/api/action-items', apiRateLimiter, express.json(), requireSession,
       spaceName: space.name || null,
       text: cleanText,
       ownerUserIds: Array.isArray(owner_user_ids) ? owner_user_ids : [],
+      extraOwnerNames: Array.isArray(owner_names) ? owner_names : [], // people without Corteza, by name
       dueDate: due_date || null,
       decisionId: decision ? decision.id : null,
       topicId: decision && decision.topic_id ? decision.topic_id : null,
@@ -192,8 +193,8 @@ router.patch('/api/action-items/:itemId', apiRateLimiter, express.json(), requir
       || await isAdmin(null, workspace_id, user_id);
     if (!canUpdate) return res.status(403).json({ success: false, error: 'Only the owners or an admin can update this' });
 
-    const { status, due_date, text, rationale, owner_ids, keep_owner_names } = req.body || {};
-    const owners = owner_ids !== undefined ? await actions.ownersForUpdate(item, owner_ids, keep_owner_names) : undefined;
+    const { status, due_date, text, rationale, owner_ids, keep_owner_names, new_owner_names } = req.body || {};
+    const owners = owner_ids !== undefined ? await actions.ownersForUpdate(item, owner_ids, keep_owner_names, new_owner_names) : undefined;
     const updated = await actions.updateActionItem(workspace_id, item.item_id, { status, due_date, text, rationale, owners });
     if (updated?.error) return res.status(400).json({ success: false, error: updated.error });
     // Closing the loop: what this item may have resolved (done), or left without a next step (cancelled)

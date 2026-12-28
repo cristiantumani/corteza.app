@@ -88,6 +88,8 @@
                     <option value="week">{{t:actions.dueFilter.week}}</option>
                     <option value="none">{{t:actions.dueFilter.none}}</option>
                 </select>
+                <!-- Everyone: one person's items, people without Corteza included (filled by actions.js) -->
+                <select id="person-filter" class="hidden bg-surface-container-low border border-outline-variant rounded-lg py-2 px-3 pr-8 text-sm" aria-label="{{t:actions.personFilter.label}}"></select>
                 <span id="items-count" class="text-sm text-on-surface-variant"></span>
             </div>
 

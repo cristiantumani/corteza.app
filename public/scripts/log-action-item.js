@@ -56,6 +56,7 @@
         space_id: spaceId,
         text,
         owner_user_ids: picker ? picker.selected() : [],
+        owner_names: picker && picker.names ? picker.names() : [], // people without Corteza
         due_date: $('log-action-due').value || null
       })
     });
