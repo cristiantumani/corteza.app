@@ -110,6 +110,7 @@
             decision_id: decision.id,
             text: form.elements.text.value,
             owner_user_ids: owners.selected(),
+            owner_names: owners.names(), // people without Corteza
             due_date: form.elements.due_date.value || null
           })
         });

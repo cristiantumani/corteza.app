@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { ownerIdsFor } = require('../privacy/sensitive');
 const { getDatabase } = require('../../config/database');
-const { resolveOwners, ownersFromUserIds } = require('./owners');
+const { resolveOwners, ownersFromUserIds, normalizeName } = require('./owners');
 
 /**
  * Action items ("pendientes"): commitments that come out of a meeting, with
@@ -57,19 +57,21 @@ function validDate(value) {
  * @param {Object[]} [params.members] - workspace members (avoids reloading them per item)
  * @param {boolean} [params.sensitive] - only `privateTo` sees it: other owners keep their name, not access (core/privacy/sensitive)
  * @param {string|null} [params.privateTo] - who a sensitive item stays visible to (default: the author)
+ * @param {unknown[]} [params.extraOwnerNames] - people without Corteza, by name (added as is, never matched to members)
  * @returns {Promise<Object>} the saved item
  */
 async function createActionItem({
   workspaceId, spaceId, spaceName = null, text, ownerNames = [], ownerUserIds = null, dueDate = null, decisionId = null,
   source = null, rationale = null, evidenceQuote = null, capture = 'manual', confidence = null, author = null, members,
-  topicId = null, topic = null, sensitive = false, privateTo = null
+  topicId = null, topic = null, sensitive = false, privateTo = null, extraOwnerNames = []
 }) {
   if (!workspaceId || !spaceId) throw new Error('createActionItem requires workspaceId and spaceId');
   if (!text || !text.trim()) throw new Error('createActionItem requires text');
 
-  const owners = Array.isArray(ownerUserIds)
+  const picked = Array.isArray(ownerUserIds)
     ? await ownersFromUserIds(workspaceId, ownerUserIds, members)
     : await resolveOwners(workspaceId, ownerNames, members);
+  const owners = withNameOnlyOwners(picked, extraOwnerNames);
   const now = new Date();
   const item = {
     item_id: `act_${crypto.randomBytes(10).toString('hex')}`,
@@ -178,23 +180,50 @@ async function withoutColleaguesCopies(workspaceId, viewerId, spaceIds, items) {
   return items.filter(item => own.has(item.space_id) || !captured.has(meetingOf(item)));
 }
 
-/** One action item of a workspace, or null */
+const MAX_OWNERS = 10;
+const MAX_OWNER_NAME = 80;
+
 /**
- * New owners for an item: members picked by id, plus owners the item already had that matched
- * no member (a name only), kept when still listed
+ * Adds owners given by name only, people who don't use Corteza (docs/specs/2026-12-owners-without-corteza.md):
+ * trimmed, at most 80 characters, no repeats (by normalized name, also against the owners already
+ * there), at most 10 owners in all. They never match a member: the person chose "someone without Corteza".
+ * @param {{ name: string, user_id: string|null, email: string|null }[]} owners
+ * @param {unknown} names
+ * @returns {{ name: string, user_id: string|null, email: string|null }[]}
+ */
+function withNameOnlyOwners(owners, names) {
+  const result = owners.slice(0, MAX_OWNERS);
+  const seen = new Set(result.map(owner => normalizeName(owner.name)));
+  for (const raw of Array.isArray(names) ? names : []) {
+    if (typeof raw !== 'string' || result.length >= MAX_OWNERS) continue;
+    const name = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_OWNER_NAME);
+    const key = normalizeName(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push({ name, user_id: null, email: null });
+  }
+  return result;
+}
+
+/**
+ * New owners for an item: members picked by id, owners the item already had that matched no
+ * member (a name only), kept when still listed, and new owners given by name only
  * @param {Object} item - the stored item
  * @param {unknown} userIds - member user_ids
  * @param {unknown} keepNames - names of the item's unmatched owners to keep
+ * @param {unknown} [newNames] - people without Corteza added now, by name
  * @returns {Promise<{ name: string, user_id: string|null, email: string|null }[]>}
  */
-async function ownersForUpdate(item, userIds, keepNames) {
+async function ownersForUpdate(item, userIds, keepNames, newNames = []) {
   const ids = Array.isArray(userIds) ? userIds.filter(id => typeof id === 'string') : [];
   const names = Array.isArray(keepNames) ? keepNames.filter(name => typeof name === 'string') : [];
   const members = await ownersFromUserIds(item.workspace_id, ids);
   const unmatched = (item.owners || []).filter(owner => !owner.user_id && names.includes(owner.name))
     .map(owner => ({ name: owner.name, user_id: null, email: null }));
-  return [...members, ...unmatched];
+  return withNameOnlyOwners([...members, ...unmatched], newNames);
 }
+
+/** One action item of a workspace, or null */
 
 async function getActionItem(workspaceId, itemId) {
   return collection().findOne({ workspace_id: workspaceId, item_id: itemId }, { projection: PUBLIC_PROJECTION });
@@ -260,5 +289,6 @@ module.exports = {
   getActionItem,
   updateActionItem,
   ownersForUpdate,
+  withNameOnlyOwners,
   STATUSES
 };

@@ -382,7 +382,19 @@
       "reopened": "Reopened: back in Active"
     },
     "emptyResolved": "Nothing resolved yet. Items you mark done or cancel show up here.",
-    "ownersLabel": "Owners"
+    "ownersLabel": "Owners",
+    "otherOwner": {
+      "label": "Someone without Corteza",
+      "placeholder": "Someone without Corteza: their name",
+      "add": "Add",
+      "title": "Doesn’t use Corteza: gets no emails and sees nothing"
+    },
+    "personFilter": {
+      "label": "Person",
+      "all": "Everyone",
+      "none": "No owner",
+      "noCorteza": "no Corteza"
+    }
   },
   "edit": {
     "title": "Edit outcome",

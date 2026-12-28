@@ -197,6 +197,36 @@ describe('Action items: service, due date requests, API', { skip }, () => {
     assert.equal((await request('PATCH', `/api/action-items/${item.item_id}`, { text: 'x' })).status, 403, 'only owners, the author or admins');
   });
 
+  // People without Corteza (docs/specs/2026-12-owners-without-corteza.md)
+  test('API: owners without Corteza, by name, when adding and editing; listed under Everyone', async () => {
+    sessionUser = { workspace_id: 'WACT', user_id: 'U3', user_name: 'Ana Ruiz' };
+    const added = await request('POST', '/api/action-items', {
+      space_id: space.space_id, text: 'Pedir la cotización al proveedor', owner_user_ids: ['U3'],
+      owner_names: ['  Lucía   (agencia) ', 'lucia (agencia)', 'Ana Ruiz', '', 42, 'x'.repeat(200)]
+    });
+    assert.equal(added.status, 201);
+    assert.deepEqual(added.body.item.owners.map(o => [o.name, o.user_id]), [
+      ['Ana Ruiz', 'U3'], ['Lucía (agencia)', null], ['x'.repeat(80), null]
+    ], 'trimmed, no repeats (accents and case ignored, not the member already there), at most 80 characters');
+    assert.deepEqual(added.body.item.owner_ids, ['U3'], 'a name gives nobody access');
+
+    const edited = await request('PATCH', `/api/action-items/${added.body.item.item_id}`, {
+      owner_ids: ['U3'], keep_owner_names: ['Lucía (agencia)'], new_owner_names: ['Tomás del estudio']
+    });
+    assert.equal(edited.status, 200);
+    assert.deepEqual(edited.body.item.owners.map(o => o.name), ['Ana Ruiz', 'Lucía (agencia)', 'Tomás del estudio']);
+    assert.deepEqual(edited.body.item.owner_ids, ['U3']);
+
+    const many = await request('PATCH', `/api/action-items/${added.body.item.item_id}`, {
+      owner_ids: ['U3'], keep_owner_names: [], new_owner_names: Array.from({ length: 15 }, (_, i) => `Persona ${i}`)
+    });
+    assert.equal(many.body.item.owners.length, 10, 'at most 10 owners');
+
+    const everyone = await request('GET', '/api/action-items?owner=all&status=open');
+    const listed = everyone.body.items.find(item => item.item_id === added.body.item.item_id);
+    assert.ok(listed.owners.some(o => o.name === 'Persona 0' && !o.user_id), 'shows who has it, with or without Corteza');
+  });
+
   test('API: Resolved lists done and cancelled items, most recently finished first', async () => {
     sessionUser = { workspace_id: 'WACT', user_id: 'U2', user_name: 'Felipe Silva' };
     const first = await create({ text: 'Primero hecho', ownerNames: ['Felipe'] });
