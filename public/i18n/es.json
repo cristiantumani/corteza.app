@@ -787,7 +787,8 @@
         "record_decision": "Decisión registrada",
         "update_action_item": "Pendiente actualizado",
         "resolve_outcome": "Pregunta o riesgo actualizado",
-        "add_action_item": "Pendiente agregado"
+        "add_action_item": "Pendiente agregado",
+        "review_outcome": "Resultado revisado"
       }
     }
   },

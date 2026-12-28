@@ -787,7 +787,8 @@
         "record_decision": "Decision recorded",
         "update_action_item": "Action item updated",
         "resolve_outcome": "Question or risk updated",
-        "add_action_item": "Action item added"
+        "add_action_item": "Action item added",
+        "review_outcome": "Outcome reviewed"
       }
     }
   },
