@@ -38,7 +38,7 @@ It's optional; dismissing it closes the prompt.
 ### Where it shows
 
 Wherever a closed risk shows today as "Mitigated", an acknowledged one shows **"Acknowledged"**
-with its own chip color: neutral grey, not the green of "mitigated", because it's not good news.
+with its own chip color: neutral grey (decided), not the green of "mitigated", because it's not good news.
 These places are:
 
 - the Questions & risks page: the *Resolved* filter is renamed **Closed** and lists both kinds,
@@ -100,7 +100,8 @@ No new status, so every existing `resolution_status: { $ne: 'resolved' }` query 
 - Automatic closes (links, decide, Use as mitigation) still save no `resolution_kind`.
 - Every new text exists in EN and ES (`i18n.test.js`).
 
-## Questions for Cristian
+## Decisions (Dec 28, Cristian)
 
-1. Chip color: neutral grey (proposed) or amber, as a "watch this"?
-2. Should the "Add an action item?" prompt show on every acknowledge, or only when the risk has no open action item in its thread (proposed: the latter)?
+1. Chip color: **neutral grey**.
+2. Still open: should the "Add an action item?" prompt show on every acknowledge, or only when the
+   thread has no open action item? Proposed: the latter, which the build follows unless Cristian decides otherwise.
