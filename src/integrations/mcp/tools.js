@@ -71,7 +71,9 @@ function outcomeCard(outcome) {
     why: outcome.rationale || null,
     owner: outcome.owner_name || null,
     raised_by: outcome.raised_by || null,
-    status: outcome.resolution_status || (outcome.type === 'decision' ? null : 'open'),
+    // A replaced decision no longer holds (decisions revisited): its card says which one replaced it
+    status: outcome.replaced_by ? 'replaced' : outcome.resolution_status || (outcome.type === 'decision' ? null : 'open'),
+    replaced_by: outcome.replaced_by && Number.isInteger(outcome.replaced_by.id) ? outcome.replaced_by.id : null,
     answer_or_mitigation: outcome.resolution_note || null,
     topic: outcome.topic || null,
     topic_id: outcome.topic_id || null,

@@ -12,7 +12,7 @@ const RESULT_PROJECTION = {
   _id: 0, id: 1, text: 1, type: 1, category: 1, epic_key: 1, jira_data: 1, tags: 1, alternatives: 1,
   rationale: 1, owner_name: 1, owner_user_id: 1, due_date: 1, evidence_quote: 1, source_details: 1,
   capture: 1, review_status: 1, confidence: 1, creator: 1, user_id: 1, channel_id: 1, timestamp: 1, workspace_id: 1,
-  space_id: 1, space_name: 1
+  space_id: 1, space_name: 1, replaced_by: 1
 };
 
 /**
@@ -328,7 +328,7 @@ async function semanticSearch(query, options = {}) {
  */
 const responseCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-const CACHE_VERSION = 7; // v7: pending-work answers are a short summary of the list below
+const CACHE_VERSION = 8; // v8: replaced decisions are marked; v7: pending-work answers are a short summary of the list below
 
 /**
  * Answers the question from the search results with Claude, and says which results it used.
@@ -384,6 +384,7 @@ Instructions:
 - Answer in the same language as the question.
 - Sources may be written in another language than the question ("directorio" = "board", "octubre" = "October").
 - Use only sources that actually help answer the question. Ignore the others, even if they share words with it.
+- A source marked REPLACED no longer holds: answer with the decision that replaced it, and mention the earlier one only as history ("it was March until #81 moved it to May").
 - Otherwise, start with the direct answer, then the why and context. Mention sources by number, like "(#74)". 60 to 150 words, plain text, no headings or lists unless steps are needed.
 - If no source answers the question, say so briefly and suggest what to search instead. Don't invent anything that isn't in the sources.
 - If the question is about pending work (action items, "pendientes", what someone still owes) and there are open action items, they're listed one by one below your answer, so don't list or repeat them. Reply in one or two short sentences, under 40 words: how many there are (of that meeting or person, if the question names one), how many are overdue, how many have no due date or no owner, and end by pointing to the list below. Example: "Encontré 9 pendientes abiertos de la Weekly Product-Led Growth; ninguno tiene fecha límite y uno no tiene responsable. Los ves abajo." Don't cite sources by number in this case.
@@ -425,6 +426,8 @@ function describeSource(r) {
   const date = r.timestamp ? new Date(r.timestamp).toISOString().slice(0, 10) : 'unknown date';
   const lines = [`#${r.id} (${r.type || 'decision'}, ${date}${r.source_details && r.source_details.title ? `, meeting "${r.source_details.title}"` : ''}): ${r.text}`];
   if (r.rationale) lines.push(`  Why: ${r.rationale}`);
+  // Decisions revisited: a replaced decision no longer holds; the answer gives the current one
+  if (r.replaced_by) lines.push(`  REPLACED by a later decision${Number.isInteger(r.replaced_by.id) ? ` (#${r.replaced_by.id})` : ''}: no longer holds`);
   if (r.owner_name) lines.push(`  Accountable: ${r.owner_name}`);
   if (typeof r.alternatives === 'string' && r.alternatives) lines.push(`  Notes: ${r.alternatives.slice(0, r.matched === false ? 200 : 600)}`);
   if (Array.isArray(r.tags) && r.tags.length) lines.push(`  Tags: ${r.tags.join(', ')}`);

@@ -22,7 +22,7 @@ const CAPTURABLE_SKIPS = ['one_on_one', 'excluded_title', 'too_short', 'ai_budge
 
 const OUTCOME_FIELDS = {
   _id: 0, id: 1, type: 1, text: 1, rationale: 1, evidence_quote: 1, owner_name: 1, raised_by: 1, capture: 1, review_status: 1,
-  resolution_status: 1, timestamp: 1, user_id: 1, space_id: 1, creator: 1, topic_id: 1, topic: 1, sensitive: 1, due_date: 1,
+  resolution_status: 1, replaced_by: 1, timestamp: 1, user_id: 1, space_id: 1, creator: 1, topic_id: 1, topic: 1, sensitive: 1, due_date: 1,
   'source_details.type': 1, 'source_details.title': 1, 'source_details.url': 1, 'source_details.external_id': 1
 };
 const ACTION_FIELDS = { _id: 0, item_id: 1, text: 1, owners: 1, owner_ids: 1, due_date: 1, status: 1, topic_id: 1, topic: 1, decision_id: 1, created_at: 1, sensitive: 1 };

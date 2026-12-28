@@ -54,3 +54,30 @@ test('parseLinks: unreadable replies give no links', () => {
   assert.deepEqual(parseLinks('{"links": "nope"}', byLabel(newItems), byLabel(earlier)), []);
   assert.deepEqual(parseLinks('{broken', byLabel(newItems), byLabel(earlier)), []);
 });
+
+// Decisions revisited (docs/specs/2026-12-decisions-revisited.md)
+test('parseLinks: changes and repeats only between a new decision and an earlier decision', () => {
+  const extra = [
+    ...earlier,
+    { label: 'E5', kind: 'decision', id: 13, type: 'decision', text: 'Lanzamos el nuevo pricing en marzo', owners: [] }
+  ];
+  const reply = `{"links": [
+    {"new": "N1", "earlier": "E5", "relation": "changes", "reason": "De marzo a mayo"},
+    {"new": "N1", "earlier": "E4", "relation": "repeats", "reason": "Se decide otra vez"},
+    {"new": "N1", "earlier": "E1", "relation": "changes", "reason": "a question can't be changed"},
+    {"new": "N2", "earlier": "E5", "relation": "changes", "reason": "an action item can't change a decision"}
+  ]}`;
+  const links = parseLinks(reply, byLabel(newItems), byLabel(extra));
+  assert.deepEqual(links.map(l => `${l.newItem.label}-${l.earlier.label}-${l.relation}`), [
+    'N1-E5-changes', 'N1-E4-repeats', 'N1-E1-none', 'N2-E5-none'
+  ]);
+  assert.equal(links[0].reason, 'De marzo a mayo');
+});
+
+test('the prompt asks for changes and repeats, and keeps builds-on decisions as none', () => {
+  const prompt = buildLinkPrompt(newItems, earlier);
+  assert.match(prompt, /"changes": a new decision replaces, reverses or modifies an earlier decision/);
+  assert.match(prompt, /"repeats": a new decision decides again/);
+  assert.match(prompt, /builds on an earlier one .* is "none", not "changes"/);
+  assert.match(prompt, /answers\|mitigates\|completes\|changes\|repeats\|none/);
+});

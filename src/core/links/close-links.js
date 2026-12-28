@@ -5,7 +5,9 @@ const { updateActionItem } = require('../actions/action-service');
 /**
  * Closing what a decision may resolve (its `resolves`, see cross-meeting.js): a question
  * answered, a risk mitigated, an action item done; or, for `drops` (decide-and-close), a question
- * or risk closed as no longer applying and an action item cancelled. Only when a person asks (Confirm on the
+ * or risk closed as no longer applying and an action item cancelled. For `changes` (decisions
+ * revisited, docs/specs/2026-12-decisions-revisited.md) the earlier decision is marked replaced
+ * (`replaced_by`); `repeats` only informs ("Already decided on…") and never closes anything. Only when a person asks (Confirm on the
  * review card, or Close selected in the detail modal); undo reopens them.
  *
  * Every earlier item is checked against what the person can see: outcomes in their spaces,
@@ -29,7 +31,7 @@ async function loadTargets(workspaceId, resolves, { spaceIds, userId }) {
   const [outcomes, items] = await Promise.all([
     decisionIds.length ? getDecisionsCollection().find(
       { workspace_id: workspaceId, id: { $in: decisionIds }, space_id: { $in: spaceIds } },
-      { projection: { _id: 0, id: 1, workspace_id: 1, type: 1, text: 1, source_details: 1, timestamp: 1, resolution_status: 1, owner_name: 1 } }
+      { projection: { _id: 0, id: 1, workspace_id: 1, type: 1, text: 1, source_details: 1, timestamp: 1, resolution_status: 1, owner_name: 1, replaced_by: 1 } }
     ).toArray() : [],
     itemIds.length ? actions().find(
       { workspace_id: workspaceId, item_id: { $in: itemIds }, $or: [{ space_id: { $in: spaceIds } }, { owner_ids: userId }] },
@@ -42,8 +44,13 @@ async function loadTargets(workspaceId, resolves, { spaceIds, userId }) {
   return targets;
 }
 
-/** Still open: a question or risk not resolved, an action item not done or cancelled */
-function isOpen(kind, target) {
+/**
+ * Still worth showing: a question or risk not resolved, an action item not done or cancelled, an
+ * earlier decision not replaced yet (`changes`); a repeated decision always (`repeats`)
+ */
+function isOpen(kind, target, relation) {
+  if (relation === 'repeats') return true;
+  if (relation === 'changes') return !target.replaced_by;
   return kind === 'decision' ? target.resolution_status !== 'resolved' : target.status === 'open';
 }
 
@@ -63,7 +70,7 @@ async function describeLinks(workspaceId, decisions, access) {
   for (const decision of withLinks) {
     const list = decision.resolves.filter(r => r.status === 'suggested').flatMap(r => {
       const target = targets.get(`${r.kind}:${r.id}`);
-      if (!target || !isOpen(r.kind, target)) return [];
+      if (!target || !isOpen(r.kind, target, r.relation)) return [];
       return [r.kind === 'decision'
         ? { kind: r.kind, id: r.id, relation: r.relation, reason: r.reason || null, type: target.type, text: target.text, meeting: target.source_details?.title || null, date: target.timestamp || null, owners: target.owner_name ? [target.owner_name] : [], due_date: null }
         : { kind: r.kind, id: r.id, relation: r.relation, reason: r.reason || null, type: 'action_item', text: target.text, meeting: target.source?.title || null, date: target.source?.occurred_at || target.created_at || null, owners: (target.owners || []).map(o => o.name).filter(Boolean), due_date: target.due_date || null }];
@@ -86,7 +93,8 @@ async function closeLinks(decision, chosen, user, access, t) {
   const resolves = Array.isArray(decision.resolves) ? decision.resolves : [];
   const wanted = (Array.isArray(chosen) ? chosen : []).filter(c => c && typeof c === 'object')
     .map(c => `${c.kind}:${c.id}`);
-  const picked = resolves.filter(r => r.status === 'suggested' && wanted.includes(`${r.kind}:${r.id}`));
+  // `repeats` only informs: nothing to close
+  const picked = resolves.filter(r => r.status === 'suggested' && r.relation !== 'repeats' && wanted.includes(`${r.kind}:${r.id}`));
   if (picked.length === 0) return [];
 
   const targets = await loadTargets(decision.workspace_id, picked, access);
@@ -97,9 +105,15 @@ async function closeLinks(decision, chosen, user, access, t) {
   const closed = [];
   for (const entry of picked) {
     const target = targets.get(`${entry.kind}:${entry.id}`);
-    if (!target || !isOpen(entry.kind, target)) continue;
+    if (!target || !isOpen(entry.kind, target, entry.relation)) continue;
     const drops = entry.relation === 'drops';
-    if (entry.kind === 'decision') {
+    if (entry.relation === 'changes') {
+      if (target.type !== 'decision') continue;
+      await getDecisionsCollection().updateOne(
+        { workspace_id: decision.workspace_id, id: entry.id, replaced_by: null },
+        { $set: { replaced_by: { id: decision.id, at: new Date(), by: user.user_id } } }
+      );
+    } else if (entry.kind === 'decision') {
       const result = await setResolution(target, 'resolved', user, drops ? droppedNote : note);
       if (result && 'error' in result) continue;
     } else {
@@ -128,12 +142,41 @@ async function reopenLinks(decision, items, user, access) {
   for (const entry of picked) {
     const target = targets.get(`${entry.kind}:${entry.id}`);
     if (!target) continue;
-    if (entry.kind === 'decision') await setResolution(target, 'open', user);
+    if (entry.relation === 'changes') {
+      await getDecisionsCollection().updateOne({ workspace_id: decision.workspace_id, id: entry.id, 'replaced_by.id': decision.id }, { $unset: { replaced_by: '' } });
+    } else if (entry.kind === 'decision') await setResolution(target, 'open', user);
     else await updateActionItem(decision.workspace_id, entry.id, { status: 'open' });
     reopened.push({ kind: entry.kind, id: entry.id });
   }
   await markLinks(decision, reopened, 'suggested');
   return reopened;
+}
+
+/**
+ * A decision's history across meetings, for its detail: the decision that replaced it, and the
+ * later decisions that decided it again. Only what the viewer can see.
+ * @param {Object} decision - the stored decision
+ * @param {Access} access
+ * @returns {Promise<{ replaced_by: Object|null, decided_again: Object[] }>}
+ */
+async function decisionHistory(decision, access) {
+  const empty = { replaced_by: null, decided_again: [] };
+  if (!decision || decision.type !== 'decision') return empty;
+  const projection = { _id: 0, id: 1, text: 1, source_details: 1, timestamp: 1 };
+  const replacedId = decision.replaced_by && Number.isInteger(decision.replaced_by.id) ? decision.replaced_by.id : null;
+  const [replacer, repeats] = await Promise.all([
+    replacedId ? getDecisionsCollection().findOne({ workspace_id: decision.workspace_id, id: replacedId, space_id: { $in: access.spaceIds } }, { projection }) : null,
+    getDecisionsCollection().find({
+      workspace_id: decision.workspace_id,
+      space_id: { $in: access.spaceIds },
+      resolves: { $elemMatch: { kind: 'decision', id: decision.id, relation: 'repeats' } }
+    }, { projection }).sort({ timestamp: 1 }).limit(50).toArray()
+  ]);
+  const brief = row => ({ id: row.id, text: row.text, meeting: (row.source_details && row.source_details.title) || null, date: row.timestamp || null });
+  return {
+    replaced_by: replacer ? { ...brief(replacer), at: decision.replaced_by.at || null } : null,
+    decided_again: repeats.map(brief)
+  };
 }
 
 /** Sets the status of some entries of decision.resolves */
@@ -145,4 +188,4 @@ async function markLinks(decision, entries, status) {
   decision.resolves = resolves;
 }
 
-module.exports = { describeLinks, closeLinks, reopenLinks };
+module.exports = { describeLinks, closeLinks, reopenLinks, decisionHistory };

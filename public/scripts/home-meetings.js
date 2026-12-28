@@ -99,8 +99,9 @@
   }
 
   function outcomeHtml(outcome) {
-    const resolved = outcome.resolution_status === 'resolved';
-    const status = resolved ? t(outcome.type === 'risk' ? 'detail.mitigated' : 'detail.answered') : '';
+    // A replaced decision reads as history (decisions revisited): struck through, labeled
+    const resolved = outcome.resolution_status === 'resolved' || Boolean(outcome.replaced_by);
+    const status = outcome.replaced_by ? t('outcomes.card.replaced') : resolved ? t(outcome.type === 'risk' ? 'detail.mitigated' : 'detail.answered') : '';
     const meta = [outcome.owner_name, status].filter(Boolean).join(' · ');
     return `
       <li class="flex flex-col gap-1.5 py-2 border-t border-outline-variant/60 first:border-t-0" data-outcome="${escapeHtml(outcome.id)}">

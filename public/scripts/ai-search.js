@@ -359,6 +359,7 @@
         <div class="flex gap-2 flex-wrap">
           <span data-multi-space class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold">${escapeHtml(decision.space_name || '')}</span>
           <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">${escapeHtml(typeLabel)}</span>
+          ${decision.replaced_by ? `<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold">${escapeHtml(t('outcomes.card.replaced'))}</span>` : ''}
           ${status}
         </div>
         ${verdict === false

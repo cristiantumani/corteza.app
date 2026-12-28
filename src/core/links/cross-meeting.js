@@ -29,6 +29,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** What a new decision can do to an earlier item, by the earlier item's type */
 const RELATION_FOR = { open_question: 'answers', risk: 'mitigates', action_item: 'completes' };
 const RELATIONS = Object.values(RELATION_FOR);
+/** What a new decision can do to an earlier decision (docs/specs/2026-12-decisions-revisited.md) */
+const REVISIT_RELATIONS = ['changes', 'repeats'];
 
 function similarityThreshold() {
   const value = parseFloat(process.env.CROSS_MEETING_SIMILARITY || '');
@@ -91,7 +93,8 @@ async function loadEarlierItems({ workspaceId, spaceIds, ownerId, meetingId, bef
       space_id: { $in: spaceIds },
       ...(meetingId ? { 'source_details.external_id': { $ne: meetingId } } : {}),
       timestamp: { $gte: since.toISOString(), $lt: before.toISOString() },
-      $or: [{ type: { $in: ['open_question', 'risk'] }, resolution_status: { $ne: 'resolved' } }, { type: 'decision' }]
+      // Earlier decisions that still hold: a replaced one is history (decisions revisited)
+      $or: [{ type: { $in: ['open_question', 'risk'] }, resolution_status: { $ne: 'resolved' } }, { type: 'decision', replaced_by: null }]
     }, { projection: { _id: 0, id: 1, type: 1, text: 1, topic_id: 1, topic: 1, source_details: 1, timestamp: 1, owner_name: 1, embedding: 1, unlinked_topics: 1 } })
       .sort({ timestamp: -1 }).limit(MAX_POOL).toArray(),
     getDatabase().collection('action_items').find({
@@ -160,20 +163,22 @@ function describeItem(label, item) {
  * @returns {string}
  */
 function buildLinkPrompt(newItems, candidates) {
-  return `A team's meetings are captured as outcomes: decisions, open questions, risks and action items. Below are the outcomes of the latest meeting (N…) and open items from earlier meetings (E…).
+  return `A team's meetings are captured as outcomes: decisions, open questions, risks and action items. Below are the outcomes of the latest meeting (N…) and open items and decisions from earlier meetings (E…).
 
-For each pair that is about the SAME specific subject (the same hire, deal, project, problem or task, not just the same area like "hiring" or "sales"), say whether the new outcome RESOLVES the earlier item:
+For each pair that is about the SAME specific subject (the same hire, deal, project, problem or task, not just the same area like "hiring" or "sales"), say whether the new outcome RESOLVES or REVISITS the earlier item:
 - "answers": a new decision settles an earlier open question.
 - "mitigates": a new decision removes or handles an earlier risk.
 - "completes": a new decision shows an earlier action item is done or no longer needed (e.g. "We hired Ana" completes "Interview the shortlisted candidates").
-- "none": same subject, but it doesn't settle it (progress, a new detail, a follow-up).
+- "changes": a new decision replaces, reverses or modifies an earlier decision: a different date, owner, amount or choice, or "we no longer do X" (e.g. "We move the pricing launch to May" changes "We launch the new pricing in March").
+- "repeats": a new decision decides again what an earlier decision already decided, with no real change (e.g. "We won't pursue ISO 27001 this year" twice).
+- "none": same subject, but none of the above (progress, a new detail, a follow-up).
 
 Rules:
 - Precision matters more than recall: a wrong link closes someone's work by mistake. When unsure, leave the pair out.
 - Only new items of type Decision can resolve anything; for other new items use "none".
 - "answers" only for an Open question, "mitigates" only for a Risk, "completes" only for an Action item.
-- An earlier Decision can only be "none" (same subject, for context).
-- reason: one short sentence in the language of the outcomes, saying what settles it.
+- "changes" and "repeats" only between a new Decision and an earlier Decision. A decision that builds on an earlier one (carries it out, adds a detail, takes the next step, e.g. "We hired Florencia" after "We hire a designer this quarter") is "none", not "changes".
+- reason: one short sentence in the language of the outcomes, saying what settles it, or what changed (from what to what) or what is decided again.
 
 New outcomes (latest meeting):
 ${newItems.map(item => describeItem(item.label, item)).join('\n')}
@@ -181,7 +186,7 @@ ${newItems.map(item => describeItem(item.label, item)).join('\n')}
 Earlier items:
 ${candidates.map(item => describeItem(item.label, item)).join('\n')}
 
-Reply with JSON only: {"links": [{"new": "N1", "earlier": "E3", "relation": "answers|mitigates|completes|none", "reason": "..."}]}. Use {"links": []} when nothing is about the same subject.`;
+Reply with JSON only: {"links": [{"new": "N1", "earlier": "E3", "relation": "answers|mitigates|completes|changes|repeats|none", "reason": "..."}]}. Use {"links": []} when nothing is about the same subject.`;
 }
 
 /**
@@ -204,9 +209,10 @@ function parseLinks(text, newByLabel, earlierByLabel) {
     const key = `${newItem.label}:${earlier.label}`;
     if (seen.has(key)) return [];
     seen.add(key);
-    let relation = RELATIONS.includes(link.relation) ? link.relation : 'none';
-    // A resolution must fit both types; anything else is only "same subject"
-    if (relation !== 'none' && (newItem.type !== 'decision' || RELATION_FOR[earlier.type] !== relation)) relation = 'none';
+    let relation = RELATIONS.includes(link.relation) || REVISIT_RELATIONS.includes(link.relation) ? link.relation : 'none';
+    // A relation must fit both types (changes/repeats: decision → decision); anything else is only "same subject"
+    const fits = newItem.type === 'decision' && (REVISIT_RELATIONS.includes(relation) ? earlier.type === 'decision' : RELATION_FOR[earlier.type] === relation);
+    if (relation !== 'none' && !fits) relation = 'none';
     const reason = typeof link.reason === 'string' && link.reason.trim() ? link.reason.trim().slice(0, 300) : null;
     return [{ newItem, earlier, relation, reason }];
   });
@@ -347,5 +353,6 @@ module.exports = {
   parseLinks,
   applyLinks,
   RELATION_FOR,
-  WINDOW_DAYS
+  WINDOW_DAYS,
+  REVISIT_RELATIONS
 };

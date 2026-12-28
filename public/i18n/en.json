@@ -266,7 +266,8 @@
       "ai": "AI-captured",
       "aiTitle": "Captured automatically from a meeting",
       "view": "View",
-      "accountable": "Accountable: {name}"
+      "accountable": "Accountable: {name}",
+      "replaced": "Replaced"
     }
   },
   "types": {
@@ -1225,7 +1226,9 @@
       "answers": "Answers",
       "mitigates": "Mitigates",
       "completes": "Completes",
-      "drops": "No longer applies"
+      "drops": "No longer applies",
+      "changes": "Changes it",
+      "repeats": "Already decided"
     },
     "confirmedClosed": {
       "one": "Confirmed · {count} earlier item closed",
@@ -1239,7 +1242,18 @@
     "closeFailed": "Couldn’t close them. Try again.",
     "resolvedNote": "Resolved by: {text} ({meeting}, {date})",
     "manual": "logged by hand",
-    "droppedNote": "No longer applies: {text} ({meeting}, {date})"
+    "droppedNote": "No longer applies: {text} ({meeting}, {date})",
+    "revisit": {
+      "title": "This revisits an earlier decision:",
+      "hint": "Confirm marks the checked ones as replaced by this decision.",
+      "markReplaced": "Mark it as replaced",
+      "replacedBy": "Replaced by",
+      "decidedAgain": {
+        "one": "Decided again: {count} time",
+        "other": "Decided again: {count} times"
+      },
+      "historyTitle": "History"
+    }
   },
   "sensitive": {
     "label": "Sensitive",
