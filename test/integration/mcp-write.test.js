@@ -210,7 +210,7 @@ describe('MCP connector v2: changes from the assistant', { skip }, () => {
 
   test('resolve_outcome as acknowledged: a risk that happened closes as acknowledged, never mitigated; undo reopens it', async () => {
     const { space_id } = await outcome(1);
-    await db.collection('decisions').insertOne({ workspace_id: WS, space_id, user_id: 'UA', id: 30, type: 'risk', text: 'Cayeron los registros desde el 18', capture: 'ai', timestamp: new Date().toISOString(), resolution_status: 'open' });
+    await db.collection('decisions').insertOne({ workspace_id: WS, space_id, user_id: 'UA', id: 30, type: 'risk', text: 'Cayeron los registros desde el 18', capture: 'manual', timestamp: new Date().toISOString(), resolution_status: 'open' });
     assert.match((await call('resolve_outcome', { id: 2, as: 'acknowledged' })).error, /Only risks/);
     const preview = await call('resolve_outcome', { id: 30, as: 'acknowledged', note: 'Campaña de reactivación' });
     assert.match(preview.preview.action, /acknowledged/);
@@ -273,6 +273,71 @@ describe('MCP connector v2: changes from the assistant', { skip }, () => {
       const raw = await require('../../src/config/database').getRawDatabase().collection('mcp_changes').findOne({ workspace_id: WS, kind: 'resolve_outcome' });
       assert.ok(!raw.preview_json.includes('finanzas'), 'sealed at rest');
     }
+  });
+
+  test('list_to_review lists Ana’s own pending captures, never sensitive or already reviewed ones', async () => {
+    const { space_id: anaSpace } = await outcome(1);
+    const { space_id: brunoSpace } = await outcome(4);
+    const created_at = new Date();
+    const timestamp = created_at.toISOString();
+    await db.collection('decisions').insertMany([
+      { workspace_id: WS, space_id: anaSpace, user_id: 'UA', id: 20, type: 'decision', text: 'Cobrar en dólares', evidence_quote: 'Vamos a cobrar en dólares a todos los clientes nuevos desde enero', capture: 'ai', timestamp, created_at },
+      { workspace_id: WS, space_id: anaSpace, user_id: 'UA', id: 21, type: 'risk', text: 'Licencia médica de Carla', capture: 'ai', sensitive: true, private_to: 'UA', timestamp, created_at },
+      { workspace_id: WS, space_id: anaSpace, user_id: 'UA', id: 22, type: 'risk', text: 'El proveedor se atrasa', capture: 'ai', review_status: 'confirmed', timestamp, created_at },
+      { workspace_id: WS, space_id: brunoSpace, user_id: 'UB', id: 23, type: 'decision', text: 'Bruno contrata un diseñador', capture: 'ai', timestamp, created_at }
+    ]);
+    const listed = await call('list_to_review', {});
+    assert.deepEqual(listed.outcomes.map(o => o.id), [20]);
+    assert.equal(listed.total, 1);
+    assert.ok(listed.outcomes[0].evidence_quote.length <= 120);
+  });
+
+  test('review_outcome confirm: apply marks it reviewed, undo puts it back in the queue', async () => {
+    const preview = await call('review_outcome', { id: 20, action: 'confirm' });
+    assert.equal(preview.preview.outcome.id, 20);
+    assert.equal((await outcome(20)).review_status, undefined, 'the preview writes nothing');
+    await call('apply_change', { change_id: preview.change_id });
+    const confirmed = await outcome(20);
+    assert.equal(confirmed.review_status, 'confirmed');
+    assert.equal(confirmed.changed_via.client_name, 'Claude');
+    assert.equal((await call('list_to_review', {})).total, 0);
+    await call('undo_change', { change_id: preview.change_id });
+    assert.equal((await outcome(20)).review_status, undefined);
+    assert.deepEqual((await call('list_to_review', {})).outcomes.map(o => o.id), [20]);
+  });
+
+  test('review_outcome dismiss: apply removes it, undo restores it; sensitive and colleagues’ ones are not found', async () => {
+    for (const id of [21, 22, 23]) assert.match((await call('review_outcome', { id, action: 'confirm' })).error, /Not found/);
+    const preview = await call('review_outcome', { id: 20, action: 'dismiss', reason: 'not_an_outcome' });
+    assert.equal(preview.preview.reason, 'not_an_outcome');
+    await call('apply_change', { change_id: preview.change_id });
+    assert.equal(await outcome(20), null);
+    await call('undo_change', { change_id: preview.change_id });
+    const restored = await outcome(20);
+    assert.equal(restored.text, 'Cobrar en dólares');
+    assert.ok(!restored.review_status);
+  });
+
+  test('whats_new: what was captured since a date, never sensitive items; a bad date is an error', async () => {
+    const recent = await call('whats_new', {});
+    const ids = recent.captured.outcomes.map(o => o.id);
+    assert.ok(ids.includes(22));
+    assert.ok(!ids.includes(21) && !ids.includes(23));
+    assert.ok(recent.captured.counts.risk >= 1);
+    assert.equal(recent.waiting_for_your_review, 1);
+    const future = await call('whats_new', { since: new Date(Date.now() + 60000).toISOString() });
+    assert.equal(future.captured.outcomes.length, 0);
+    assert.match((await call('whats_new', { since: 'ayer' })).error, /since must be a date/);
+  });
+
+  test('sinceDate: 24 hours by default, at most 14 days back, never in the future', () => {
+    const { sinceDate } = require('../../src/integrations/mcp/tools');
+    const now = new Date('2026-12-28T12:00:00Z');
+    assert.equal(sinceDate(undefined, now).toISOString(), '2026-12-27T12:00:00.000Z');
+    assert.equal(sinceDate('2026-12-20', now).toISOString(), '2026-12-20T00:00:00.000Z');
+    assert.equal(sinceDate('2026-01-01', now).toISOString(), '2026-12-14T12:00:00.000Z');
+    assert.equal(sinceDate('2027-01-01', now).toISOString(), now.toISOString());
+    assert.equal(sinceDate('nope', now), null);
   });
 
   test('the admin switch leaves assistants reading only; the write rate limit holds', async () => {

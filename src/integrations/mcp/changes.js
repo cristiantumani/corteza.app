@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { getDatabase, getDecisionsCollection, getWorkspaceMembersCollection, getWorkspaceSpacesCollection } = require('../../config/database');
+const { getDatabase, getDecisionsCollection, getWorkspaceMembersCollection, getWorkspaceSpacesCollection, getAIFeedbackCollection } = require('../../config/database');
 const { getUserAccessibleSpaces, isAdmin, canAccessSpace, canCreateInSpace } = require('../../services/permissions');
 const { ensurePersonalSpace } = require('../../services/spaces');
 const actions = require('../../core/actions/action-service');
@@ -8,6 +8,7 @@ const { reviewColleagueAssignments } = require('../../core/actions/colleague-ass
 const decide = require('../../core/agent/decide');
 const { setResolution, TYPES: QUESTION_TYPES } = require('../../core/decisions/questions-risks');
 const { useAsAnswer } = require('../../core/topics/thread-edits');
+const review = require('../../core/decisions/review-service');
 const { checkAiBudget } = require('../../core/usage/ai-usage');
 const { getEmailLanguage } = require('../../core/users/language');
 const { translate } = require('../../core/i18n/i18n');
@@ -32,7 +33,7 @@ const { findMember, outcomeCard, actionCard } = require('./tools');
  *     created_at, expires_at, applied_at, undo_until, undone_at }
  */
 
-const KINDS = ['record_decision', 'update_action_item', 'resolve_outcome', 'add_action_item'];
+const KINDS = ['record_decision', 'update_action_item', 'resolve_outcome', 'add_action_item', 'review_outcome'];
 const PENDING_TTL_MS = 10 * 60 * 1000;
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_HOUR_PER_GRANT = 20;
@@ -250,7 +251,39 @@ async function previewAddActionItem(caller, person, args) {
   };
 }
 
+/**
+ * An outcome waiting for review that the person may confirm or dismiss: AI-captured, not reviewed,
+ * in their spaces, theirs or (for an admin) anyone's, never sensitive (as POST /api/decisions/:id/review)
+ */
+async function reviewableOutcome(caller, person, id) {
+  const outcomeId = typeof id === 'number' ? id : Number(id);
+  if (!Number.isInteger(outcomeId) || outcomeId <= 0) return null;
+  const outcome = await getDecisionsCollection().findOne(
+    { workspace_id: caller.workspaceId, id: outcomeId, space_id: { $in: person.spaceIds }, ...review.PENDING_REVIEW },
+    { projection: { embedding: 0 } }
+  );
+  if (!outcome || outcome.sensitive) return null;
+  return person.admin || outcome.user_id === caller.userId ? outcome : null;
+}
+
+async function previewReviewOutcome(caller, person, args) {
+  const outcome = await reviewableOutcome(caller, person, args.id);
+  if (!outcome) return { error: 'Not found among the outcomes waiting for your review (see list_to_review).' };
+  const dismiss = args.action === 'dismiss';
+  const reason = dismiss && Object.prototype.hasOwnProperty.call(review.DISMISS_REASONS, args.reason) ? args.reason : null;
+  return {
+    payload: { id: outcome.id, action: dismiss ? 'dismiss' : 'confirm', reason },
+    target: { kind: 'decision', id: outcome.id },
+    preview: {
+      action: dismiss ? 'Dismiss: it shouldn\'t have been captured (Corteza learns from it)' : 'Confirm: it\'s right',
+      outcome: outcomeCard(outcome),
+      ...(dismiss ? { reason } : {})
+    }
+  };
+}
+
 const PREVIEWS = {
+  review_outcome: previewReviewOutcome,
   record_decision: previewRecordDecision,
   update_action_item: previewUpdateActionItem,
   resolve_outcome: previewResolveOutcome,
@@ -371,7 +404,20 @@ async function applyAddActionItem(caller, person, payload, _close, changeId) {
   return { target: { kind: 'action_item', id: item.item_id }, undo: { item_id: item.item_id }, result: { action_item: actionCard(item) } };
 }
 
+async function applyReviewOutcome(caller, person, payload, _close, changeId) {
+  const outcome = await reviewableOutcome(caller, person, payload.id);
+  if (!outcome) return { error: 'It was already reviewed, or you can\'t review it any more.' };
+  if (payload.action === 'dismiss') {
+    await review.dismissDecision(outcome, { user_id: caller.userId }, payload.reason || null);
+    return { target: { kind: 'decision', id: outcome.id }, undo: { id: outcome.id, action: 'dismiss' }, result: { dismissed: true, id: outcome.id } };
+  }
+  const fields = await review.confirmDecision(outcome, { user_id: caller.userId });
+  await getDecisionsCollection().updateOne({ workspace_id: caller.workspaceId, id: outcome.id }, { $set: { changed_via: viaMark(caller, changeId) } });
+  return { target: { kind: 'decision', id: outcome.id }, undo: { id: outcome.id, action: 'confirm' }, result: { outcome: outcomeCard({ ...outcome, ...fields }), confirmed: true } };
+}
+
 const APPLIERS = {
+  review_outcome: applyReviewOutcome,
   record_decision: applyRecordDecision,
   update_action_item: applyUpdateActionItem,
   resolve_outcome: applyResolveOutcome,
@@ -458,7 +504,22 @@ async function undoAddActionItem(caller, _person, undo) {
   return result.deletedCount ? {} : { error: 'It was already deleted.' };
 }
 
+/** Confirm → back to waiting for review (and the approved example goes); dismiss → the outcome comes back */
+async function undoReviewOutcome(caller, _person, undo) {
+  if (undo.action === 'dismiss') {
+    const restored = await review.restoreDecision(caller.workspaceId, caller.userId, undo.id);
+    return restored ? {} : { error: 'It can\'t be brought back any more.' };
+  }
+  await getDecisionsCollection().updateOne(
+    { workspace_id: caller.workspaceId, id: undo.id, review_status: 'confirmed', reviewed_by: caller.userId },
+    { $unset: { review_status: '', reviewed_by: '', reviewed_at: '', changed_via: '' } }
+  );
+  await getAIFeedbackCollection().deleteMany({ workspace_id: caller.workspaceId, user_id: caller.userId, decision_id: undo.id, source: 'review', action: 'approved' });
+  return {};
+}
+
 const UNDOERS = {
+  review_outcome: undoReviewOutcome,
   record_decision: undoRecordDecision,
   update_action_item: undoUpdateActionItem,
   resolve_outcome: undoResolveOutcome,

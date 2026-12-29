@@ -1,5 +1,6 @@
 const { getDatabase, getWorkspaceMembersCollection } = require('../../config/database');
-const { getUserAccessibleSpaces } = require('../../services/permissions');
+const { getUserAccessibleSpaces, isAdmin } = require('../../services/permissions');
+const { PENDING_REVIEW } = require('../../core/decisions/review-service');
 const { listActionItems } = require('../../core/actions/action-service');
 const { buildThreadView } = require('../../core/topics/thread-view');
 const { buildToday } = require('../../core/home/today');
@@ -360,4 +361,92 @@ async function getOutcome(caller, { id }) {
   };
 }
 
-module.exports = { searchOutcomes, getThread, listActions, prepareMeeting, listMyMeetings, getMeeting, getPerson, getOutcome, outcomeCard, actionCard, findMember, MAX_ITEMS };
+/**
+ * The outcomes waiting for the person's review: captured by the AI from a meeting, not confirmed or
+ * dismissed yet, that the person may review (their own, or any in their spaces for an admin), like
+ * Home's review queue. Sensitive ones stay in the app (docs/specs/2026-12-mcp-review-and-whats-new.md).
+ * @param {Caller} caller
+ * @returns {Promise<{ filter: Object, admin: boolean }>}
+ */
+async function reviewFilter(caller) {
+  const [spaceIds, admin] = await Promise.all([spacesOf(caller), isAdmin(null, caller.workspaceId, caller.userId)]);
+  return {
+    admin: Boolean(admin),
+    filter: { workspace_id: caller.workspaceId, space_id: { $in: spaceIds }, ...PENDING_REVIEW, ...(admin ? {} : { user_id: caller.userId }), sensitive: { $ne: true } }
+  };
+}
+
+/**
+ * list_to_review: what the AI captured from the person's meetings and nobody confirmed or dismissed yet
+ * @param {Caller} caller
+ * @param {{ limit?: number }} args
+ */
+async function listToReview(caller, { limit } = {}) {
+  const max = Math.min(Math.max(Number(limit) || 10, 1), MAX_ITEMS);
+  const { filter } = await reviewFilter(caller);
+  const decisions = getDatabase().collection('decisions');
+  const [total, rows] = await Promise.all([
+    decisions.countDocuments(filter),
+    decisions.find(filter, { projection: { _id: 0, embedding: 0 } }).sort({ timestamp: -1, id: -1 }).limit(max).toArray()
+  ]);
+  return {
+    total,
+    outcomes: rows.map(row => ({ ...outcomeCard(row), evidence_quote: row.evidence_quote ? String(row.evidence_quote).slice(0, 120) : null })),
+    next: total ? 'Go through them with the person. review_outcome confirms one or dismisses one that shouldn\'t have been captured (preview first, then apply_change).' : 'Nothing waiting for review.'
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_SINCE_DAYS = 14;
+
+/**
+ * The start of "what's new": an ISO date or date-time; default 24 hours ago, at most 14 days back
+ * @param {unknown} since
+ * @param {Date} now
+ * @returns {Date|null} null when it isn't a date
+ */
+function sinceDate(since, now) {
+  if (since === undefined || since === null || since === '') return new Date(now.getTime() - DAY_MS);
+  const date = new Date(typeof since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(since) ? `${since}T00:00:00Z` : String(since));
+  if (isNaN(date.getTime())) return null;
+  const earliest = new Date(now.getTime() - MAX_SINCE_DAYS * DAY_MS);
+  return date < earliest ? earliest : date > now ? now : date;
+}
+
+/**
+ * whats_new: what changed in the person's Corteza since a moment: outcomes captured, action items
+ * assigned to them, questions and risks closed, action items finished, and how many wait for review
+ * @param {Caller} caller
+ * @param {{ since?: string }} args
+ */
+async function whatsNew(caller, { since } = {}) {
+  const now = new Date();
+  const from = sinceDate(since, now);
+  if (!from) return { error: 'since must be a date (YYYY-MM-DD) or an ISO date-time.' };
+  const db = getDatabase();
+  const spaceIds = await spacesOf(caller);
+  const inSpaces = { workspace_id: caller.workspaceId, space_id: { $in: spaceIds }, sensitive: { $ne: true } };
+  const mine = { workspace_id: caller.workspaceId, sensitive: { $ne: true }, $or: [{ space_id: { $in: spaceIds } }, { owner_ids: caller.userId }] };
+  const projection = { _id: 0, embedding: 0, owner_duplicates: 0, unseen_by: 0 };
+  const { filter: toReview } = await reviewFilter(caller);
+  const [captured, assigned, closedOutcomes, finished, waiting] = await Promise.all([
+    db.collection('decisions').find({ ...inSpaces, created_at: { $gte: from } }, { projection }).sort({ created_at: -1 }).limit(100).toArray(),
+    db.collection('action_items').find({ workspace_id: caller.workspaceId, owner_ids: caller.userId, sensitive: { $ne: true }, status: 'open', created_at: { $gte: from } }, { projection }).sort({ created_at: -1 }).limit(MAX_ITEMS).toArray(),
+    db.collection('decisions').find({ ...inSpaces, resolution_status: 'resolved', resolved_at: { $gte: from } }, { projection }).sort({ resolved_at: -1 }).limit(MAX_ITEMS).toArray(),
+    db.collection('action_items').find({ ...mine, status: { $in: ['done', 'cancelled'] }, completed_at: { $gte: from } }, { projection }).sort({ completed_at: -1 }).limit(MAX_ITEMS).toArray(),
+    db.collection('decisions').countDocuments(toReview)
+  ]);
+  const counts = { decision: 0, open_question: 0, risk: 0 };
+  for (const row of captured) if (row.type in counts) counts[row.type] += 1;
+  return {
+    since: from.toISOString(),
+    captured: { counts, outcomes: captured.filter(row => OUTCOME_TYPES.includes(row.type)).slice(0, MAX_ITEMS).map(outcomeCard) },
+    action_items_assigned_to_you: assigned.map(actionCard),
+    questions_and_risks_closed: closedOutcomes.map(outcomeCard),
+    action_items_finished: finished.map(actionCard),
+    waiting_for_your_review: waiting,
+    note: 'Only what the person can see in Corteza. Sensitive topics stay in the app.'
+  };
+}
+
+module.exports = { searchOutcomes, getThread, listActions, prepareMeeting, listMyMeetings, getMeeting, getPerson, getOutcome, listToReview, whatsNew, sinceDate, outcomeCard, actionCard, findMember, MAX_ITEMS };

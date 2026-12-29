@@ -34,3 +34,29 @@ funnel; earlier testers show from step 5 or 6 on.
 
 Meeting content, outcome text, search questions or answers, AI context, transcripts. Events carry
 ids, counts and types (see CLAUDE.md, "Analytics never carries meeting content").
+
+## Assistants vs the app (MCP connector)
+
+Events: `mcp_tool_called` (tool, count, client, error), `mcp_prompt_used` (prompt, client),
+`mcp_change_applied` (kind). PostHog → SQL insight:
+
+```sql
+-- People per week: through an AI assistant vs in the app's pages
+SELECT toStartOfWeek(timestamp) AS week,
+  uniqIf(person_id, event = 'mcp_tool_called') AS assistant_people,
+  uniqIf(person_id, event IN ('semantic_search_completed', 'outcome_confirmed', 'outcome_dismissed',
+    'question_risk_resolved', 'action_item_updated')) AS app_people
+FROM events
+WHERE timestamp > now() - INTERVAL 12 WEEK
+GROUP BY week ORDER BY week
+```
+
+```sql
+-- Which tools and prompts, and from which assistant (last 30 days)
+SELECT event, coalesce(properties.tool, properties.prompt, properties.kind) AS name,
+  properties.client AS client, count() AS uses, uniq(person_id) AS people
+FROM events
+WHERE event IN ('mcp_tool_called', 'mcp_prompt_used', 'mcp_change_applied')
+  AND timestamp > now() - INTERVAL 30 DAY
+GROUP BY event, name, client ORDER BY uses DESC
+```
