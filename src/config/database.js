@@ -202,6 +202,8 @@ async function connectToMongoDB() {
     await db.collection('ingestions').dropIndex('workspace_id_1_source_1_external_id_1').catch(() => {});
     await db.collection('ingestions').createIndex({ workspace_id: 1, user_id: 1, source: 1, external_id: 1 }, { unique: true });
     await db.collection('ingestions').createIndex({ workspace_id: 1, source: 1, updated_at: -1 });
+    // Meeting summaries in Slack: one channel per person (integrations/slack/summary.js)
+    await db.collection('slack_summary_connections').createIndex({ workspace_id: 1, user_id: 1 }, { unique: true });
     await db.collection('meet_imports').createIndex({ import_id: 1 }, { unique: true });
     await db.collection('meet_imports').createIndex({ status: 1, lease_until: 1 });
     await db.collection('meet_imports').createIndex({ workspace_id: 1, user_id: 1, status: 1, created_at: -1 });

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { EventEmitter } = require('events');
 const { getDecisionsCollection, getAIFeedbackCollection } = require('../../config/database');
 
 /**
@@ -23,6 +24,27 @@ const DISMISS_REASONS = {
 
 /** Filter for AI-captured outcomes nobody has reviewed yet */
 const PENDING_REVIEW = { capture: 'ai', review_status: null };
+
+/**
+ * 'reviewed' fires after each confirm or dismiss, with { workspace_id, external_id, reviewer_id }
+ * (external_id: the meeting it came from, or null). Listeners run after the review is saved and
+ * never affect it: the Slack meeting summary listens here (integrations/slack/summary.js).
+ */
+const reviewEvents = new EventEmitter();
+
+/** @param {Object} decision @param {{ user_id: string }} reviewer */
+function emitReviewed(decision, reviewer) {
+  const source = decision.source_details || {};
+  try {
+    reviewEvents.emit('reviewed', {
+      workspace_id: decision.workspace_id,
+      external_id: typeof source.external_id === 'string' ? source.external_id : null,
+      reviewer_id: reviewer.user_id
+    });
+  } catch (error) {
+    console.error('❌ A review listener failed:', /** @type {Error} */ (error).message);
+  }
+}
 
 function feedbackExample(decision) {
   return { decision_text: decision.text, decision_type: decision.type };
@@ -49,6 +71,7 @@ async function confirmDecision(decision, reviewer) {
       created_at: new Date().toISOString()
     });
   }
+  emitReviewed(decision, reviewer);
   return review;
 }
 
@@ -78,6 +101,7 @@ async function dismissDecision(decision, reviewer, reason = null) {
     created_at: new Date().toISOString()
   });
   await getDecisionsCollection().deleteOne({ _id: decision._id });
+  emitReviewed(decision, reviewer);
   return { feedback_id: feedbackId };
 }
 
@@ -135,6 +159,7 @@ async function setDismissReason(workspaceId, userId, decisionId, reason) {
 }
 
 module.exports = {
+  reviewEvents,
   DISMISS_REASONS,
   setDismissReason,
   PENDING_REVIEW,

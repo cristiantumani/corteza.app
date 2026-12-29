@@ -8,7 +8,7 @@ A team decision log focused on **Google Workspace**:
 
 1. **Automatic capture:** reads Google Meet transcripts and Gemini meeting notes and saves the decisions in them with no human in the loop (Settings → Google Meet).
 2. **Manual capture:** the Chrome extension (`browser-extension/`) and the dashboard's Log manually form.
-3. **Slack as an input source only:** `/decision` and transcript uploads. Slack must not be used for sign-up, login or identity.
+3. **Slack as an input source,** with `/decision` and transcript uploads, **and, if a person connects it, where their meeting summaries go.** Slack must not be used for sign-up, login or identity.
 
 **Sign-in is Google only.** A company's Google Workspace domain is its Corteza workspace.
 
@@ -89,6 +89,7 @@ CI (`.github/workflows/ci.yml`) runs lint, the type check, `npm audit --omit=dev
 | File/transcript parsing (txt, md, vtt, srt, pdf, docx) | `src/utils/text-extractors.js` |
 | Web transcript extraction + suggestion review | `src/routes/ai-extract-web.js` |
 | Slack commands and Slack transcript flow | `src/routes/slack.js`, `src/routes/ai-decisions.js` |
+| Meeting summary to Slack (each person connects one channel in Settings: Slack OAuth with only `incoming-webhook`, webhook stored encrypted in `slack_summary_connections`; sent once when the meeting's owner finishes reviewing it, through `reviewEvents` in `review-service`; never sensitive items; "Sent to Slack · #channel" / Send to Slack on Home → Meetings; a broken webhook shows Reconnect) | `src/core/meetings/meeting-summary.js` (`meetingSummary`, `slackMessage`), `src/integrations/slack/summary.js`, `src/http/slack-summary.js`, `public/scripts/settings-slack.js`; spec `docs/specs/2026-12-slack-meeting-summary.md` |
 | Product analytics (PostHog, server-side: `track`, `identify`, `trackAiGeneration`; counts and ids only, never meeting content). Same PostHog project as the website: the site identifies an early access requester by their email, `beta_approved` uses that id, and sign-in joins it with the user (`linkWebsiteVisitor`), so one funnel runs from the site to activation | `src/integrations/posthog/client.js`, `docs/analytics/funnel.md` |
 | Ops monitoring: errors to Sentry (`reportError`, scrubbed: no content), Claude billing/auth alerts (every Anthropic client from `createAnthropic`), alerts by email every 15 min (failed captures, poller stopped, morning summaries failing, lost Google connections), each person's capture status in Settings, nightly encrypted backups | `src/integrations/sentry/client.js`, `src/integrations/anthropic/client.js`, `src/core/ops/alerts.js`, `src/jobs/ops-alerts.js`, `.github/workflows/backup.yml`, `scripts/ops/`, restore guide `docs/ops/restore.md`; spec `docs/specs/2026-10-ops-monitoring.md` |
 | Email (Resend) | `src/utils/n8n-client.js` (historical name; it's Resend, not n8n) |

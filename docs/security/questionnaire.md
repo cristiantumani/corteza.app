@@ -149,6 +149,23 @@ Last reviewed: October 24, 2026.
   tokens. Lo que no sabe responder se envía por email al fundador de Corteza, con el nombre y email de
   la persona, y él responde personalmente.
 
+**Can users send meeting summaries to Slack? What leaves Corteza then?**
+
+- EN: Yes, if a person chooses to. They pick one channel in Slack's own screen; Corteza gets only the
+  `incoming-webhook` permission (post to that channel; it can't read Slack). After they review a
+  meeting, Corteza posts its title, date, decisions, action items (owner names and due dates), open
+  questions and risks, with a link back. Sensitive topics and unreviewed items are never sent; text
+  can't create mentions or links. Slack is not a subprocessor: the channel is the person's choice,
+  under their or their company's agreement with Slack. The channel address is stored encrypted, never
+  logged, and deleted when they disconnect.
+- ES: Sí, si una persona lo elige. Elige un canal en la pantalla de Slack; Corteza solo recibe el
+  permiso `incoming-webhook` (publicar en ese canal; no puede leer Slack). Después de revisar una
+  reunión, Corteza publica su título, fecha, decisiones, pendientes (nombres de responsables y
+  fechas), preguntas abiertas y riesgos, con un link para volver. Los temas sensibles y lo no revisado
+  nunca se envían; el texto no puede crear menciones ni links. Slack no es un subencargado: el canal
+  lo elige la persona, según su acuerdo (o el de su empresa) con Slack. La dirección del canal se guarda
+  cifrada, nunca va a los logs y se borra al desconectar.
+
 **Can users connect Corteza to their own AI assistant (Claude, ChatGPT…)? What leaves Corteza then?**
 
 - EN: Yes, through a standard MCP connector. The person signs in with Google and approves access

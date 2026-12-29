@@ -15,7 +15,7 @@
   const t = window.t || (key => key); // public/scripts/i18n.js
   const locale = (window.CortezaI18n && window.CortezaI18n.locale) || undefined;
 
-  const state = { rows: [], next: null, loaded: false, loading: false, open: null };
+  const state = { rows: [], next: null, loaded: false, loading: false, open: null, slack: { connected: false } };
   const TYPE_ORDER = ['decision', 'action_item', 'open_question', 'risk'];
   const ICONS = { decision: 'gavel', action_item: 'task_alt', open_question: 'contact_support', risk: 'warning' };
   const SKIP_KEYS = { one_on_one: 'capture.skip.one_on_one', excluded_title: 'capture.skip.excluded_title', no_transcript: 'capture.skip.no_transcript', too_short: 'capture.skip.too_short', ai_budget: 'meet.skip.ai_budget' };
@@ -137,6 +137,28 @@
       </li>`;
   }
 
+  /** "Sent to Slack · #channel" with Send again, or Send to Slack, once nothing waits for review */
+  function slackHtml(row, pendingCount) {
+    if (!state.slack.connected || state.slack.broken || row.kind !== 'meeting' || pendingCount > 0) return '';
+    const button = label => `<button type="button" class="meeting-slack rounded-lg border border-outline-variant px-3 py-1.5 text-sm font-semibold text-on-surface hover:bg-surface-container-low" data-id="${escapeHtml(row.id)}">${escapeHtml(label)}</button>`;
+    if (row.slack_sent_at) {
+      const where = row.slack_channel ? t('meetings.slack.sentTo', { channel: row.slack_channel }) : t('meetings.slack.sent');
+      return `<span class="inline-flex items-center gap-1 text-sm text-on-surface-variant"><span class="material-symbols-outlined text-base" aria-hidden="true">forum</span>${escapeHtml(where)}</span>${button(t('meetings.slack.sendAgain'))}`;
+    }
+    return button(t('meetings.slack.send'));
+  }
+
+  async function sendToSlack(button) {
+    button.disabled = true;
+    try {
+      await request('POST', '/api/meetings/slack-summary', { meeting_id: button.dataset.id });
+      await load();
+    } catch (error) {
+      button.disabled = false;
+      showError(t('meetings.slack.failed'), button.closest('.meeting-row'));
+    }
+  }
+
   function detailHtml(row, data) {
     const outcomes = data.outcomes || [];
     const actions = data.action_items || [];
@@ -155,6 +177,7 @@
       <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-3">
           ${pending.length > 1 ? `<button type="button" class="meeting-confirm-all rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-on-primary hover:bg-on-primary-fixed-variant" data-id="${escapeHtml(row.id)}">${escapeHtml(t('meetings.confirmAll', { count: pending.length }))}</button>` : ''}
+          ${slackHtml(row, pending.length)}
           ${row.url ? `<a href="${escapeHtml(row.url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-semibold text-on-surface-variant hover:underline"><span class="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>${escapeHtml(t('meetings.openInMeet'))}</a>` : ''}
         </div>
         ${groups}
@@ -200,6 +223,7 @@
       const data = await request('GET', `/api/meetings?${query}`);
       state.rows = more ? state.rows.concat(data.meetings) : data.meetings;
       state.next = data.next_before;
+      state.slack = data.slack || { connected: false };
       state.loaded = true;
       render();
     } catch (error) {
@@ -272,6 +296,9 @@
   /** Counts on the rows and the open meeting, after a change (the open row stays open) */
   async function refreshOpen() {
     await load();
+    // The summary goes to Slack in the background once the meeting is reviewed: show it when it's out
+    const row = state.rows.find(entry => entry.id === state.open);
+    if (state.slack.connected && row && row.kind === 'meeting' && !row.to_review && !row.slack_sent_at) setTimeout(() => load(), 3000);
   }
 
   document.addEventListener('click', event => {
@@ -282,6 +309,8 @@
     if (review) return reviewOutcome(review);
     const all = event.target.closest('.meeting-confirm-all');
     if (all) return confirmAll(all);
+    const slackButton = event.target.closest('.meeting-slack');
+    if (slackButton) return sendToSlack(slackButton);
     const captureButton = event.target.closest('.meeting-capture');
     if (captureButton) return capture(captureButton);
     const open = event.target.closest('.meeting-open');

@@ -794,6 +794,30 @@
         "add_action_item": "Pendiente agregado",
         "review_outcome": "Resultado revisado"
       }
+    },
+    "slackSummary": {
+      "title": "Resúmenes de reuniones en Slack",
+      "body": "Cuando terminas de revisar una reunión, su resumen llega al canal de Slack que elijas. Lo sensible nunca sale de Corteza.",
+      "how": "Slack te pregunta en qué canal publicar. Corteza solo puede publicar ahí; no puede leer tu Slack.",
+      "connect": "Conectar Slack",
+      "goesTo": "Los resúmenes van a {channel}",
+      "goesToTeam": "Los resúmenes van a {channel} ({team})",
+      "when": "Cada reunión se envía una vez, cuando nada de ella queda por revisar: sus decisiones, pendientes, preguntas abiertas y riesgos, con un link para volver.",
+      "broken": "Slack dejó de aceptar los resúmenes. Vuelve a conectarlo para seguir enviándolos.",
+      "reconnect": "Reconectar Slack",
+      "test": "Enviar una prueba",
+      "testSent": "Prueba enviada. Revisa el canal.",
+      "testFailed": "Slack no aceptó la prueba.",
+      "change": "Cambiar canal",
+      "disconnect": "Desconectar",
+      "disconnectConfirm": "¿Dejar de enviar resúmenes de reuniones a Slack? Los mensajes ya enviados se quedan en el canal.",
+      "notice": {
+        "connected": "Slack conectado.",
+        "cancelled": "Se canceló la conexión con Slack.",
+        "expired": "Pasó demasiado tiempo. Vuelve a conectar.",
+        "failed": "No se pudo conectar Slack. Inténtalo de nuevo.",
+        "unavailable": "Slack todavía no está configurado en este Corteza."
+      }
     }
   },
   "loop": {
@@ -1449,6 +1473,13 @@
       "action_item": "Pendientes",
       "open_question": "Preguntas abiertas",
       "risk": "Riesgos"
+    },
+    "slack": {
+      "send": "Enviar a Slack",
+      "sendAgain": "Enviar de nuevo",
+      "sent": "Enviado a Slack",
+      "sentTo": "Enviado a Slack · {channel}",
+      "failed": "Slack no lo aceptó. Revisa Configuración → Resúmenes de reuniones en Slack."
     }
   },
   "mcp": {
@@ -1494,5 +1525,30 @@
     "limit": "Llegaste al límite de ayuda de hoy. Escribe a cristian@corteza.app y te responde en 24 horas.",
     "sessionLimit": "Este chat llegó a su límite. Empieza un chat nuevo para seguir.",
     "escalated": "Se lo pasé a Cristian: te responde por email en menos de 24 horas."
+  },
+  "slackSummary": {
+    "untitled": "Reunión",
+    "noDate": "sin fecha",
+    "more": {
+      "one": "y 1 más en Corteza",
+      "other": "y {count} más en Corteza"
+    },
+    "state": {
+      "done": "hecho",
+      "answered": "respondida",
+      "mitigated": "mitigado",
+      "acknowledged": "registrado"
+    },
+    "section": {
+      "decision": "Decisiones",
+      "action_item": "Pendientes",
+      "open_question": "Preguntas abiertas",
+      "risk": "Riesgos"
+    },
+    "open": "Abrir en Corteza",
+    "sharedBy": "Compartido por {name} desde Corteza",
+    "sharedFromCorteza": "Compartido desde Corteza",
+    "fallback": "Resumen de {title}",
+    "test": "Corteza está conectado. Los resúmenes de tus reuniones llegarán aquí cuando los revises."
   }
 }

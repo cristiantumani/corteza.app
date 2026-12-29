@@ -40,7 +40,7 @@ const timeOf = value => (value ? new Date(value).getTime() : NaN);
  * @param {any[]} params.ingestions - { external_id, title, status, skip_reason, occurred_at, created_at, updated_at, url }
  * @param {Map<string, { counts: Object, to_review: number, occurred_at: string|null, url: string|null }>} params.byMeeting
  * @param {Map<string, { counts: Object, to_review: number }>} params.manualDays - 'YYYY-MM-DD' → counts
- * @returns {Object[]} rows: { id, kind: 'meeting'|'manual', title, occurred_at, status, skip_reason, can_capture, url, counts, to_review }
+ * @returns {Object[]} rows: { id, kind: 'meeting'|'manual', title, occurred_at, status, skip_reason, can_capture, url, counts, to_review, slack_sent_at, slack_channel }
  */
 function buildRows({ ingestions, byMeeting, manualDays }) {
   const rows = ingestions.map(ingestion => {
@@ -56,7 +56,10 @@ function buildRows({ ingestions, byMeeting, manualDays }) {
       can_capture: ingestion.status === 'failed' || (ingestion.status === 'skipped' && CAPTURABLE_SKIPS.includes(ingestion.skip_reason)),
       url: (seen && seen.url) || ingestion.url || null,
       counts: seen ? seen.counts : emptyCounts(),
-      to_review: seen ? seen.to_review : 0
+      to_review: seen ? seen.to_review : 0,
+      // Meeting summary in Slack (docs/specs/2026-12-slack-meeting-summary.md)
+      slack_sent_at: ingestion.slack_summary_sent_at ? new Date(ingestion.slack_summary_sent_at).toISOString() : null,
+      slack_channel: ingestion.slack_summary_sent_at ? ingestion.slack_summary_channel || null : null
     };
   });
   for (const [day, seen] of manualDays) {
@@ -64,7 +67,8 @@ function buildRows({ ingestions, byMeeting, manualDays }) {
       id: `${MANUAL_PREFIX}${day}`, kind: 'manual', title: null,
       // Start of that day, so it sorts under that day's meetings (newest first)
       occurred_at: new Date(`${day}T00:00:00.000Z`).toISOString(),
-      status: 'completed', skip_reason: null, can_capture: false, url: null, counts: seen.counts, to_review: seen.to_review
+      status: 'completed', skip_reason: null, can_capture: false, url: null, counts: seen.counts, to_review: seen.to_review,
+      slack_sent_at: null, slack_channel: null
     });
   }
   return rows.sort((a, b) => (timeOf(b.occurred_at) || 0) - (timeOf(a.occurred_at) || 0));
@@ -111,7 +115,7 @@ async function listMeetings(workspaceId, userId, { before = null, limit = DEFAUL
   const { spaceIds, admin } = await accessFor(workspaceId, userId);
   const ingestions = await getDatabase().collection('ingestions')
     .find({ workspace_id: workspaceId, user_id: userId, created_at: { $gte: since } },
-      { projection: { _id: 0, external_id: 1, title: 1, status: 1, skip_reason: 1, occurred_at: 1, url: 1, created_at: 1, updated_at: 1 } })
+      { projection: { _id: 0, external_id: 1, title: 1, status: 1, skip_reason: 1, occurred_at: 1, url: 1, created_at: 1, updated_at: 1, slack_summary_sent_at: 1, slack_summary_channel: 1 } })
     .sort({ created_at: -1 }).limit(MAX_INGESTIONS).toArray();
   const ids = ingestions.map(ingestion => ingestion.external_id).filter(id => typeof id === 'string');
 
