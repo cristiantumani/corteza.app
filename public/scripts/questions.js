@@ -31,8 +31,8 @@
   };
   const OUTCOME_LABELS = { decision: t('types.short.decision'), open_question: t('types.short.open_question'), risk: t('types.short.risk') };
   const LABELS = {
-    open_question: { name: t('types.open_question'), resolve: t('detail.markAnswered'), resolved: t('detail.answered'), resolvedBy: 'detail.answeredBy', note: t('loop.answerPlaceholder'), icon: 'contact_support', color: 'bg-surface-container text-on-surface' },
-    risk: { name: t('types.risk'), resolve: t('detail.markMitigated'), resolved: t('detail.mitigated'), resolvedBy: 'detail.mitigatedBy', note: t('questions.mitigationPlaceholder'), icon: 'warning', color: 'bg-signal-wash text-signal-ink' }
+    open_question: { name: t('types.open_question'), resolve: t('detail.markAnswered'), open: t('detail.markAnswered'), resolved: t('detail.answered'), resolvedBy: 'detail.answeredBy', note: t('loop.answerPlaceholder'), icon: 'contact_support', color: 'bg-surface-container text-on-surface' },
+    risk: { name: t('types.risk'), resolve: t('detail.markMitigated'), open: t('detail.closeRisk'), resolved: t('detail.mitigated'), resolvedBy: 'detail.mitigatedBy', note: t('questions.mitigationPlaceholder'), icon: 'warning', color: 'bg-signal-wash text-signal-ink' }
   };
 
   // A risk closed as acknowledged (it happened or can't be avoided) is never shown as mitigated
@@ -253,7 +253,7 @@
         <div class="flex flex-wrap items-center gap-2 mt-1" data-actions="${escapeHtml(item.id)}">
           ${resolved
             ? `<button type="button" class="reopen-btn text-sm font-semibold text-primary hover:underline" data-id="${escapeHtml(item.id)}">${escapeHtml(t('detail.reopen'))}</button>`
-            : `<button type="button" class="resolve-btn border border-outline-variant rounded-lg py-1.5 px-3 text-sm font-semibold hover:bg-surface-container-low" data-id="${escapeHtml(item.id)}" data-type="${escapeHtml(item.type)}">${escapeHtml(label.resolve)}</button>`}
+            : `<button type="button" class="resolve-btn border border-outline-variant rounded-lg py-1.5 px-3 text-sm font-semibold hover:bg-surface-container-low" data-id="${escapeHtml(item.id)}" data-type="${escapeHtml(item.type)}">${escapeHtml(label.open)}</button>`}
         </div>
         ${isNested ? '' : linkedHtml(item, nested)}
       </div>`;
@@ -351,7 +351,7 @@
       const labels = LABELS[item.type];
       actions = resolved
         ? `<button type="button" class="reopen-btn text-sm font-semibold text-primary hover:underline" data-id="${escapeHtml(item.id)}">${escapeHtml(t('detail.reopen'))}</button>`
-        : `<button type="button" class="resolve-btn border border-outline-variant rounded-lg py-1 px-3 text-sm font-semibold hover:bg-surface-container-low" data-id="${escapeHtml(item.id)}" data-type="${escapeHtml(item.type)}">${escapeHtml(labels.resolve)}</button>`;
+        : `<button type="button" class="resolve-btn border border-outline-variant rounded-lg py-1 px-3 text-sm font-semibold hover:bg-surface-container-low" data-id="${escapeHtml(item.id)}" data-type="${escapeHtml(item.type)}">${escapeHtml(labels.open)}</button>`;
     } else if (isAction && item.can_edit) {
       actions = item.status === 'open'
         ? `<button type="button" class="action-status-btn border border-outline-variant rounded-lg py-1 px-3 text-sm font-semibold hover:bg-surface-container-low" data-item="${escapeHtml(item.item_id)}" data-status="done">${escapeHtml(t('threads.markDone'))}</button>`

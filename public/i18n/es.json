@@ -472,7 +472,8 @@
     "acknowledged": "Registrado",
     "acknowledgedBy": "Registrado por {name}",
     "markAcknowledged": "Marcar como registrado",
-    "whatWeDo": "Qué estamos haciendo al respecto"
+    "whatWeDo": "Qué estamos haciendo al respecto",
+    "closeRisk": "Cerrar riesgo"
   },
   "review": {
     "reasons": {
