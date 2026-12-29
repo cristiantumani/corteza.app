@@ -210,7 +210,7 @@ describe('MCP connector v2: changes from the assistant', { skip }, () => {
 
   test('resolve_outcome as acknowledged: a risk that happened closes as acknowledged, never mitigated; undo reopens it', async () => {
     const { space_id } = await outcome(1);
-    await db.collection('decisions').insertOne({ workspace_id: WS, space_id, user_id: 'UA', id: 30, type: 'risk', text: 'Cayeron los registros desde el 18', capture: 'ai', timestamp: new Date().toISOString(), resolution_status: 'open' });
+    await db.collection('decisions').insertOne({ workspace_id: WS, space_id, user_id: 'UA', id: 30, type: 'risk', text: 'Cayeron los registros desde el 18', capture: 'manual', timestamp: new Date().toISOString(), resolution_status: 'open' });
     assert.match((await call('resolve_outcome', { id: 2, as: 'acknowledged' })).error, /Only risks/);
     const preview = await call('resolve_outcome', { id: 30, as: 'acknowledged', note: 'Campaña de reactivación' });
     assert.match(preview.preview.action, /acknowledged/);
