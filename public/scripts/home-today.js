@@ -83,17 +83,19 @@
   }
 
   function outcomeHtml(outcome, closed) {
-    const icon = closed ? 'check' : outcome.type === 'risk' ? 'warning' : outcome.type === 'action_item' ? 'task_alt' : 'contact_support';
+    // A risk closed as acknowledged happened: no green check
+    const acknowledged = closed && outcome.acknowledged;
+    const icon = acknowledged ? 'flag' : closed ? 'check' : outcome.type === 'risk' ? 'warning' : outcome.type === 'action_item' ? 'task_alt' : 'contact_support';
     // Straight to the item's own card (questions.js and actions.js focus ?item=)
     const href = outcome.type === 'action_item'
       ? (outcome.item_id ? `/actions?item=${encodeURIComponent(outcome.item_id)}` : '/actions')
       : (outcome.id !== undefined ? `/questions?item=${encodeURIComponent(outcome.id)}` : `/questions?type=${outcome.type === 'risk' ? 'risk' : 'open_question'}`);
     return `
       <li class="flex items-start gap-3 py-1.5">
-        <span class="material-symbols-outlined shrink-0 text-lg ${closed ? 'text-success' : 'text-on-surface-variant'}" aria-hidden="true">${icon}</span>
+        <span class="material-symbols-outlined shrink-0 text-lg ${closed && !acknowledged ? 'text-success' : 'text-on-surface-variant'}" aria-hidden="true">${icon}</span>
         <div class="min-w-0 flex-1">
           <a href="${href}" class="text-sm ${closed ? 'text-on-surface-variant' : 'text-on-surface'} hover:underline break-words">${escapeHtml(outcome.text)}</a>
-          ${outcome.owner ? `<p class="text-xs text-on-surface-variant">${escapeHtml(outcome.owner)}</p>` : ''}
+          ${outcome.owner || acknowledged ? `<p class="text-xs text-on-surface-variant">${escapeHtml([acknowledged ? t('detail.acknowledged') : '', outcome.owner || ''].filter(Boolean).join(' · '))}</p>` : ''}
         </div>
       </li>`;
   }

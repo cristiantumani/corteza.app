@@ -213,12 +213,13 @@ function registerWriteTools(server, caller) {
 
   server.registerTool('resolve_outcome', {
     title: 'Answer a question or mitigate a risk (preview)',
-    description: `Marks an open question answered or a risk mitigated with a note (or with a decision of its thread as the answer), or reopens it. ${ASK_FIRST}`,
+    description: `Marks an open question answered or a risk mitigated with a note (or with a decision of its thread as the answer), or reopens it. A risk that already happened or can't be avoided closes with as: "acknowledged" (kept on record, never called mitigated). ${ASK_FIRST}`,
     inputSchema: {
       id: z.number().int().positive().describe('The question or risk id'),
       action: z.enum(['resolve', 'reopen']).optional().describe('Default resolve'),
       note: z.string().max(1000).optional().describe('The answer, or how it was mitigated'),
-      answered_by: z.number().int().positive().optional().describe('A decision of the same thread that answers it')
+      answered_by: z.number().int().positive().optional().describe('A decision of the same thread that answers it'),
+      as: z.enum(['mitigated', 'acknowledged']).optional().describe('Risks only: acknowledged when it already happened or can\'t be avoided. Default mitigated')
     },
     annotations: PREVIEW
   }, write('resolve_outcome', args => changes.preview(caller, 'resolve_outcome', args)));

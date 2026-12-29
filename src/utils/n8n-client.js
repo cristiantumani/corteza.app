@@ -546,7 +546,9 @@ function dailyDigestHtml({ workspace_name, summary, unsubscribe_url, partner = n
   const closedBlock = closed => !closed || !closed.length ? '' : `
           <div style="font-size: 12px; font-weight: 700; color: #1f7a55; padding: 10px 0 2px; border-top: 1px solid #f1eef2;">${escapeHtml(t('email.digest.closedSince'))}</div>
           ${closed.map(entry => `
-          <div style="font-size: 13px; line-height: 1.4; padding: 3px 0; color: #444653;"><span style="color: #1f7a55; font-weight: 700;">✓</span> ${escapeHtml(clip(String(entry.text), 120))}${entry.owner ? ` <span style="color: #6b6d78;">· ${escapeHtml(entry.owner)}</span>` : ''}</div>`).join('')}`;
+          <div style="font-size: 13px; line-height: 1.4; padding: 3px 0; color: #444653;">${entry.acknowledged
+            ? `<span style="color: #6b6d78; font-weight: 700;">•</span> ${escapeHtml(clip(String(entry.text), 120))} <span style="color: #6b6d78;">(${escapeHtml(t('email.digest.acknowledged'))})</span>`
+            : `<span style="color: #1f7a55; font-weight: 700;">✓</span> ${escapeHtml(clip(String(entry.text), 120))}`}${entry.owner ? ` <span style="color: #6b6d78;">· ${escapeHtml(entry.owner)}</span>` : ''}</div>`).join('')}`;
   const meetingBody = meeting => {
     const items = (meeting.items || []).map(prepItemRow).join('');
     const more = meeting.more ? `<div style="font-size: 13px; color: #6b6d78; padding-top: 6px;">${escapeHtml(t('email.digest.more', { count: meeting.more }))}</div>` : '';

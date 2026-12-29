@@ -1,6 +1,6 @@
 # Risks that already happened: "Acknowledged"
 
-Status: spec, for review (Dec 2026).
+Status: built (Dec 2026).
 
 ## Why
 

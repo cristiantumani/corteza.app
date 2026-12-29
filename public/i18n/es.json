@@ -468,7 +468,11 @@
     "source": "Fuente",
     "openActions": "Ver pendientes →",
     "noOwner": "Sin responsable",
-    "noDue": "sin fecha"
+    "noDue": "sin fecha",
+    "acknowledged": "Registrado",
+    "acknowledgedBy": "Registrado por {name}",
+    "markAcknowledged": "Marcar como registrado",
+    "whatWeDo": "Qué estamos haciendo al respecto"
   },
   "review": {
     "reasons": {
@@ -825,7 +829,7 @@
     },
     "status": {
       "open": "Abiertas",
-      "resolved": "Respondidas o mitigados"
+      "resolved": "Cerrados"
     },
     "mitigationPlaceholder": "¿Cómo se manejó? (opcional)",
     "nextStep": "Siguiente paso:",
@@ -838,7 +842,12 @@
     "count": {
       "one": "{count} elemento",
       "other": "{count} elementos"
-    }
+    },
+    "closeAs": "Cerrar este riesgo como",
+    "acknowledgedHint": "ocurrió o no se puede evitar",
+    "mitigatedHint": "ya no amenaza el trabajo",
+    "acknowledgedPlaceholder": "¿Qué estamos haciendo al respecto? (opcional)",
+    "nextStepPrompt": "¿Agregar un pendiente para esto?"
   },
   "search": {
     "pageTitle": "Buscar · Corteza",
@@ -1142,7 +1151,8 @@
       },
       "assignedFrom": "Vienen de reuniones capturadas por {names}.",
       "googleLost": "Corteza no está leyendo tus reuniones desde el {since}.",
-      "googleLostButton": "Reconectar Google"
+      "googleLostButton": "Reconectar Google",
+      "acknowledged": "registrado"
     },
     "invite": {
       "subject": "{name} te invitó a {workspace} en Corteza",

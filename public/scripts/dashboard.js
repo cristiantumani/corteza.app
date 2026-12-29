@@ -782,12 +782,16 @@
         return;
       }
       const isRisk = decision.type === 'risk';
-      label.textContent = isRisk ? t('detail.mitigation') : t('detail.answer');
+      // A risk closed as acknowledged happened or can't be avoided: never called mitigated
+      const acknowledged = isRisk && decision.resolution_status === 'resolved' && decision.resolution_kind === 'acknowledged';
+      label.textContent = acknowledged ? t('detail.whatWeDo') : isRisk ? t('detail.mitigation') : t('detail.answer');
       section.style.display = 'block';
 
       if (decision.resolution_status === 'resolved') {
         const name = decision.resolved_by && decision.resolved_by.name;
-        const done = name ? t(isRisk ? 'detail.mitigatedBy' : 'detail.answeredBy', { name }) : t(isRisk ? 'detail.mitigated' : 'detail.answered');
+        const done = acknowledged
+          ? (name ? t('detail.acknowledgedBy', { name }) : t('detail.acknowledged'))
+          : name ? t(isRisk ? 'detail.mitigatedBy' : 'detail.answeredBy', { name }) : t(isRisk ? 'detail.mitigated' : 'detail.answered');
         const when = (decision.resolved_at ? ` · ${new Date(decision.resolved_at).toLocaleDateString(CortezaI18n.locale)}` : '')
           + (decision.changed_via && decision.changed_via.client_name ? ` · ${t('mcp.via', { client: decision.changed_via.client_name })}` : '');
         box.innerHTML = `
@@ -802,6 +806,7 @@
           <textarea id="detail-resolution-note" class="inline-edit-input" rows="2" maxlength="1000"
             placeholder="${escapeHtml(t(isRisk ? 'detail.mitigationPlaceholder' : 'detail.answerPlaceholder'))}"></textarea>
           <button type="button" class="mt-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold" data-resolution="resolve">${escapeHtml(t(isRisk ? 'detail.markMitigated' : 'detail.markAnswered'))}</button>
+          ${isRisk ? `<button type="button" class="mt-2 px-4 py-2 rounded-lg border border-outline-variant text-sm font-semibold hover:bg-surface-container-low" data-resolution="resolve" data-kind="acknowledged" title="${escapeHtml(t('questions.acknowledgedHint'))}">${escapeHtml(t('detail.markAcknowledged'))}</button>` : ''}
           <p class="m-0 mt-1 text-sm text-error" data-resolution-error role="alert"></p>`;
       } else {
         box.innerHTML = `<p class="m-0 text-sm text-on-surface-variant">${escapeHtml(t(isRisk ? 'detail.stillOpen' : 'detail.notAnswered'))}</p>`;
@@ -819,12 +824,12 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify(action === 'resolve' ? { note: noteInput ? noteInput.value : '' } : {})
+              body: JSON.stringify(action === 'resolve' ? { note: noteInput ? noteInput.value : '', ...(button.dataset.kind ? { kind: button.dataset.kind } : {}) } : {})
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.success) throw new Error(data.error || t('common.couldNotSave'));
             Object.assign(decision, {
-              resolution_status: data.resolution_status, resolution_note: data.resolution_note,
+              resolution_status: data.resolution_status, resolution_kind: data.resolution_kind || null, resolution_note: data.resolution_note,
               resolved_by: data.resolved_by, resolved_at: data.resolved_at
             });
             detailChanged = true;
