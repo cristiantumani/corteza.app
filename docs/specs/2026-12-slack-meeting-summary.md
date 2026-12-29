@@ -1,6 +1,6 @@
 # Meeting summary to Slack
 
-Status: spec, for review (Dec 2026). Part of strengthening integrations: people work in Slack and
+Status: built (Dec 2026). Part of strengthening integrations: people work in Slack and
 in AI assistants more than in Corteza's pages, so what a meeting decided should reach them there.
 
 ## What it does

@@ -794,6 +794,30 @@
         "add_action_item": "Action item added",
         "review_outcome": "Outcome reviewed"
       }
+    },
+    "slackSummary": {
+      "title": "Meeting summaries in Slack",
+      "body": "When you finish reviewing a meeting, its summary goes to a Slack channel you choose. Sensitive items never leave Corteza.",
+      "how": "Slack asks which channel to post to. Corteza can only post there; it can’t read your Slack.",
+      "connect": "Connect Slack",
+      "goesTo": "Summaries go to {channel}",
+      "goesToTeam": "Summaries go to {channel} ({team})",
+      "when": "A meeting is sent once, when nothing from it is waiting for review: its decisions, action items, open questions and risks, with a link back.",
+      "broken": "Slack stopped accepting summaries. Connect again to keep sending them.",
+      "reconnect": "Reconnect Slack",
+      "test": "Send a test",
+      "testSent": "Test sent. Check the channel.",
+      "testFailed": "Slack didn’t accept the test.",
+      "change": "Change channel",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": "Stop sending meeting summaries to Slack? Messages already sent stay in the channel.",
+      "notice": {
+        "connected": "Slack connected.",
+        "cancelled": "Connecting Slack was cancelled.",
+        "expired": "That took too long. Try connecting again.",
+        "failed": "Slack couldn’t be connected. Try again.",
+        "unavailable": "Slack isn’t set up for this Corteza yet."
+      }
     }
   },
   "loop": {
@@ -1449,6 +1473,13 @@
       "action_item": "Action items",
       "open_question": "Open questions",
       "risk": "Risks"
+    },
+    "slack": {
+      "send": "Send to Slack",
+      "sendAgain": "Send again",
+      "sent": "Sent to Slack",
+      "sentTo": "Sent to Slack · {channel}",
+      "failed": "Slack didn’t accept it. Check Settings → Meeting summaries in Slack."
     }
   },
   "mcp": {
@@ -1494,5 +1525,30 @@
     "limit": "You reached today’s help limit. Email cristian@corteza.app and he’ll reply within 24 hours.",
     "sessionLimit": "This chat reached its limit. Start a new chat to keep going.",
     "escalated": "Sent to Cristian: he’ll reply by email within 24 hours."
+  },
+  "slackSummary": {
+    "untitled": "Meeting",
+    "noDate": "no date",
+    "more": {
+      "one": "and 1 more in Corteza",
+      "other": "and {count} more in Corteza"
+    },
+    "state": {
+      "done": "done",
+      "answered": "answered",
+      "mitigated": "mitigated",
+      "acknowledged": "acknowledged"
+    },
+    "section": {
+      "decision": "Decisions",
+      "action_item": "Action items",
+      "open_question": "Open questions",
+      "risk": "Risks"
+    },
+    "open": "Open in Corteza",
+    "sharedBy": "Shared by {name} from Corteza",
+    "sharedFromCorteza": "Shared from Corteza",
+    "fallback": "Summary of {title}",
+    "test": "Corteza is connected. Your meeting summaries will arrive here once you review them."
   }
 }

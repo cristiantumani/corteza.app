@@ -33,5 +33,7 @@ declare module 'express-session' {
     mcpConsent: { request: string; csrf: string };
     /** "Connect Google Meet" in progress (src/integrations/google/routes.js) */
     googleConnect: { state: string; nonce: string; started_at: number; tasks?: boolean; restoring?: boolean };
+    /** "Connect Slack" for meeting summaries in progress (src/http/slack-summary.js) */
+    slackSummaryConnect: { state: string; started_at: number };
   }
 }

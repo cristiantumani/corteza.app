@@ -169,6 +169,18 @@
                     <span id="language-status" class="text-xs text-on-surface-variant mt-2" role="status"></span>
                 </section>
 
+                <!-- Meeting summaries in Slack (public/scripts/settings-slack.js, src/http/slack-summary.js); hidden until the API says it's available -->
+                <section id="slack-summary" class="hidden col-span-12 bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-2xl font-bold text-on-surface mb-1">{{t:settings.slackSummary.title}}</h3>
+                            <p class="text-sm text-on-surface-variant">{{t:settings.slackSummary.body}}</p>
+                        </div>
+                        <span class="material-symbols-outlined text-primary text-3xl" aria-hidden="true">forum</span>
+                    </div>
+                    <div id="slack-summary-body" class="flex flex-col gap-3"><p class="text-sm text-on-surface-variant">{{t:common.loading}}</p></div>
+                </section>
+
                 <!-- AI assistants: Corteza in Claude, ChatGPT… through MCP (public/scripts/settings-assistants.js, src/http/mcp-settings.js) -->
                 <section id="ai-assistants" class="col-span-12 bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col">
                     <div class="flex justify-between items-start mb-4">
@@ -430,6 +442,7 @@
     <script src="/scripts/settings-timezone.js?v=2"></script>
     <script src="/scripts/settings-language.js?v=1"></script>
     <script src="/scripts/settings-assistants.js?v=1"></script>
+    <script src="/scripts/settings-slack.js?v=1"></script>
     <script src="/scripts/settings-digest-voice.js?v=2"></script>
 </body>
 </html>
