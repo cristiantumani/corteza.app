@@ -472,7 +472,8 @@
     "acknowledged": "Acknowledged",
     "acknowledgedBy": "Acknowledged by {name}",
     "markAcknowledged": "Mark as acknowledged",
-    "whatWeDo": "What we are doing about it"
+    "whatWeDo": "What we are doing about it",
+    "closeRisk": "Close risk"
   },
   "review": {
     "reasons": {
