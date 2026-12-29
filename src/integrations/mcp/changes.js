@@ -177,7 +177,7 @@ async function previewResolveOutcome(caller, person, args) {
   const reopen = args.action === 'reopen';
   const resolved = outcome.resolution_status === 'resolved';
   if (reopen && !resolved) return { error: 'It is already open.' };
-  if (!reopen && resolved) return { error: `It is already ${outcome.type === 'risk' ? 'mitigated' : 'answered'}.` };
+  if (!reopen && resolved) return { error: `It is already ${outcome.type !== 'risk' ? 'answered' : outcome.resolution_kind === 'acknowledged' ? 'acknowledged' : 'mitigated'}.` };
   const note = typeof args.note === 'string' && args.note.trim() ? args.note.trim().slice(0, MAX_NOTE) : null;
   let answeredBy = null;
   if (!reopen && args.answered_by !== undefined && args.answered_by !== null) {
@@ -188,9 +188,13 @@ async function previewResolveOutcome(caller, person, args) {
     ) : null;
     if (!decision) return { error: 'answered_by must be a decision of the same thread (see get_thread).' };
   }
-  const verb = reopen ? 'Reopen' : outcome.type === 'risk' ? 'Mark as mitigated' : 'Mark as answered';
+  // A risk that already happened or can't be avoided closes as acknowledged, never as mitigated
+  const acknowledged = !reopen && args.as === 'acknowledged';
+  if (acknowledged && outcome.type !== 'risk') return { error: 'Only risks can be acknowledged; answer a question instead.' };
+  if (acknowledged && answeredBy !== null) return { error: 'An acknowledged risk takes a note, not answered_by.' };
+  const verb = reopen ? 'Reopen' : acknowledged ? 'Mark as acknowledged (it happened or can\'t be avoided)' : outcome.type === 'risk' ? 'Mark as mitigated' : 'Mark as answered';
   return {
-    payload: { id: outcome.id, action: reopen ? 'reopen' : 'resolve', note, answered_by: answeredBy },
+    payload: { id: outcome.id, action: reopen ? 'reopen' : 'resolve', note, answered_by: answeredBy, ...(acknowledged ? { as: 'acknowledged' } : {}) },
     target: { kind: 'decision', id: outcome.id },
     preview: { action: verb, outcome: outcomeCard(outcome), note, answered_by_decision: answeredBy }
   };
@@ -366,14 +370,14 @@ async function applyResolveOutcome(caller, person, payload, _close, changeId) {
   const outcome = await visibleQuestion(caller, payload.id);
   if (!outcome) return NOT_FOUND;
   const before = {
-    resolution_status: outcome.resolution_status || 'open', resolution_note: outcome.resolution_note || null,
+    resolution_status: outcome.resolution_status || 'open', resolution_kind: outcome.resolution_kind || null, resolution_note: outcome.resolution_note || null,
     resolved_by: outcome.resolved_by || null, resolved_at: outcome.resolved_at || null, answered_by: outcome.answered_by || null
   };
   const fields = payload.action === 'reopen'
     ? await setResolution(outcome, 'open', person.user)
     : payload.answered_by !== null && payload.answered_by !== undefined
       ? await useAsAnswer({ question: outcome, decisionId: payload.answered_by, user: person.user, spaceIds: person.spaceIds, t: person.t })
-      : await setResolution(outcome, 'resolved', person.user, payload.note);
+      : await setResolution(outcome, 'resolved', person.user, payload.note, { kind: payload.as === 'acknowledged' ? 'acknowledged' : null });
   if ('error' in fields) return { error: /** @type {any} */ (fields).error };
   await getDecisionsCollection().updateOne({ workspace_id: caller.workspaceId, id: outcome.id }, { $set: { changed_via: viaMark(caller, changeId) } });
   return { target: { kind: 'decision', id: outcome.id }, undo: { id: outcome.id, before }, result: { outcome: outcomeCard({ ...outcome, ...fields }) } };

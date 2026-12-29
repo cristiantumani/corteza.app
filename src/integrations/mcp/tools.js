@@ -63,6 +63,12 @@ function outcomeLink(outcome) {
 }
 
 /** An outcome as the assistant sees it */
+/** 'resolved', or 'acknowledged' for a risk that happened or can't be avoided (never "mitigated") */
+function closedStatus(outcome) {
+  if (outcome.resolution_status !== 'resolved') return outcome.resolution_status || null;
+  return outcome.type === 'risk' && outcome.resolution_kind === 'acknowledged' ? 'acknowledged' : 'resolved';
+}
+
 function outcomeCard(outcome) {
   const source = outcome.source_details || {};
   return {
@@ -73,7 +79,7 @@ function outcomeCard(outcome) {
     owner: outcome.owner_name || null,
     raised_by: outcome.raised_by || null,
     // A replaced decision no longer holds (decisions revisited): its card says which one replaced it
-    status: outcome.replaced_by ? 'replaced' : outcome.resolution_status || (outcome.type === 'decision' ? null : 'open'),
+    status: outcome.replaced_by ? 'replaced' : closedStatus(outcome) || (outcome.type === 'decision' ? null : 'open'),
     replaced_by: outcome.replaced_by && Number.isInteger(outcome.replaced_by.id) ? outcome.replaced_by.id : null,
     answer_or_mitigation: outcome.resolution_note || null,
     topic: outcome.topic || null,
@@ -149,7 +155,7 @@ async function getThread(caller, { topic_id: topicId }) {
       meeting: group.title || null,
       date: group.date || null,
       outcomes: group.items.filter(row => row.kind === 'decision').map(row => ({
-        id: row.id, type: row.type, headline: row.text, owner: row.owner_name, status: row.resolution_status,
+        id: row.id, type: row.type, headline: row.text, owner: row.owner_name, status: closedStatus(row),
         answer_or_mitigation: row.resolution_note, open_days: row.status ? row.status.age_days : null, link: outcomeLink(row)
       })),
       action_items: group.items.filter(row => row.kind === 'action_item').map(row => ({

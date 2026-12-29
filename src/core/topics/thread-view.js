@@ -123,7 +123,7 @@ function groupByMeeting(items) {
 
 const OUTCOME_FIELDS = {
   _id: 0, id: 1, type: 1, text: 1, owner_name: 1, user_id: 1, source_details: 1, timestamp: 1, sensitive: 1,
-  resolution_status: 1, resolution_note: 1, resolved_by: 1, resolved_at: 1, answered_by: 1, topic: 1
+  resolution_status: 1, resolution_kind: 1, resolution_note: 1, resolved_by: 1, resolved_at: 1, answered_by: 1, topic: 1
 };
 const ACTION_FIELDS = {
   _id: 0, item_id: 1, text: 1, owners: 1, owner_ids: 1, created_by: 1, due_date: 1, status: 1, source: 1, sensitive: 1,

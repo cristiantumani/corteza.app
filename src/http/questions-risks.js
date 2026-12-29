@@ -3,7 +3,7 @@ const { renderView } = require('./page-partials');
 const { apiRateLimiter, requireAuthBrowser } = require('../middleware/auth');
 const { getUserAccessibleSpaces, canAccessSpace, isAdmin } = require('../services/permissions');
 const { getDecisionsCollection } = require('../config/database');
-const { listQuestionsAndRisks, setResolution, TYPES } = require('../core/decisions/questions-risks');
+const { listQuestionsAndRisks, setResolution, hasOpenNextStep, TYPES } = require('../core/decisions/questions-risks');
 const { withLinkedItems, openInThread } = require('../core/topics/thread-service');
 const { useAsAnswer } = require('../core/topics/thread-edits');
 const { translate, requestLanguage } = require('../core/i18n/i18n');
@@ -91,15 +91,19 @@ router.post('/api/questions-risks/:id/resolve', apiRateLimiter, express.json(), 
     const lang = requestLanguage(req);
     const fields = body.decision_id !== undefined && body.decision_id !== null
       ? await useAsAnswer({ question: decision, decisionId: body.decision_id, user, spaceIds, t: (key, vars) => translate(lang, key, vars) })
-      : await setResolution(decision, 'resolved', user, body.note);
+      : await setResolution(decision, 'resolved', user, body.note, { kind: body.kind });
     if ('error' in fields) return res.status(/** @type {any} */ (fields).status || 400).json({ success: false, error: fields.error });
+    const acknowledged = /** @type {any} */ (fields).resolution_kind === 'acknowledged';
+    // A risk that happened usually needs action: offer to add one, unless one is already open
+    const suggestNextStep = acknowledged && !(await hasOpenNextStep(decision, { spaceIds, userId: user_id }));
     const linkedRisks = decision.type === 'open_question' && decision.topic_id
       ? await openInThread(decision.workspace_id, decision.topic_id, 'risk', { spaceIds })
       : [];
     track('question_risk_resolved', {
-      outcome_type: decision.type, with_note: Boolean(fields.resolution_note), in_thread: Boolean(decision.topic_id), by_decision: Boolean(fields.answered_by)
+      outcome_type: decision.type, with_note: Boolean(fields.resolution_note), in_thread: Boolean(decision.topic_id), by_decision: Boolean(fields.answered_by),
+      kind: decision.type === 'risk' ? (acknowledged ? 'acknowledged' : 'mitigated') : null
     });
-    res.json({ success: true, ...fields, linked_risks: linkedRisks });
+    res.json({ success: true, ...fields, linked_risks: linkedRisks, suggest_next_step: suggestNextStep });
   } catch (error) {
     console.error('❌ Failed to resolve question or risk:', error);
     res.status(500).json({ success: false, error: 'Failed to save' });
